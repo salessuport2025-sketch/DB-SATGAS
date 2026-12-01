@@ -227,3 +227,82 @@ test('publicPoints_ menggabungkan foto walau spasi dan huruf besar berbeda, dan 
   assert.deepEqual(out[1].areas.pra_ops, []);
   assert.equal(out[1].lat, null);
 });
+
+// Sheet palsu: teks yang diawali apostrof disimpan tanpa apostrofnya, seperti Google Sheets.
+function fakeSheet(rows) {
+  const data = rows.map((r) => r.slice());
+  const clean = (v) => (typeof v === 'string' && v.startsWith("'") ? v.slice(1) : v);
+  return {
+    data,
+    getLastRow: () => data.length,
+    getRange: (r, c, nr = 1, nc = 1) => ({
+      getValue: () => data[r - 1]?.[c - 1] ?? '',
+      getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => data[r - 1 + i]?.[c - 1 + j] ?? '')),
+      setValues: (vals) => vals.forEach((row, i) => {
+        data[r - 1 + i] = data[r - 1 + i] ?? [];
+        row.forEach((v, j) => { data[r - 1 + i][c - 1 + j] = clean(v); });
+      }),
+    }),
+    appendRow: (row) => data.push(row.map(clean)),
+  };
+}
+
+function loadSheetCtx(sheet, extra = {}) {
+  const ctx = loadCtx();
+  ctx.SpreadsheetApp = { openById: () => ({ getSheetByName: (n) => (n === 'response' ? sheet : null) }) };
+  ctx.PropertiesService = { getScriptProperties: () => ({ getProperty: () => 'RSID' }) };
+  ctx.LockService = { getScriptLock: () => ({ waitLock: () => {}, releaseLock: () => {} }) };
+  Object.assign(ctx, extra);
+  return ctx;
+}
+
+test('submit_ menulis baris seperti respons Google Form dan membuat header kalau sheet kosong', () => {
+  const sheet = fakeSheet([]);
+  let n = 0;
+  const ctx = loadSheetCtx(sheet, {
+    Utilities: { formatDate: () => '2026-12-01 10:00:00', getUuid: () => 'uuid-1', newBlob: () => ({}), base64Decode: () => [] },
+    DriveApp: { getFolderById: () => ({
+      getFoldersByName: () => ({ hasNext: () => false }),
+      createFolder: () => ({ createFile: () => ({ getUrl: () => `https://drive.google.com/open?id=F${++n}` }) }),
+    }) },
+  });
+  assert.deepEqual(plain(ctx.submit_({ modular: 'Modular A', titik: 'KM 1', uploader: 'up-1', photos: { pra_ops: 'AAAA', modular: 'BBBB' } })), { id: 'uuid-1' });
+  assert.deepEqual(plain(sheet.data[0]), [
+    'Timestamp', 'Lokasi Modular Satgas', 'Titik Satgas',
+    'Foto 1 - Pra Ops', 'Foto 2 - Modular', 'Foto 3 - Tenda Kemasan', 'Foto 4 - Tempat Istirahat', 'Foto 5 - Branding & Signed', 'Foto 6 - Equipment Pendukung',
+    'Uploader', 'ID',
+    'Status Pra Ops', 'Status Modular', 'Status Tenda Kemasan', 'Status Tempat Istirahat', 'Status Branding & Signed', 'Status Equipment Pendukung',
+  ]);
+  assert.deepEqual(plain(sheet.data[1]), [
+    '2026-12-01 10:00:00', 'Modular A', 'KM 1',
+    'https://drive.google.com/open?id=F1', 'https://drive.google.com/open?id=F2', '', '', '', '',
+    'up-1', 'uuid-1', '', '', '', '', '', '',
+  ]);
+  const rows = plain(ctx.readResponses_());
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].id, 'uuid-1');
+  assert.equal(rows[0].timestamp, '2026-12-01 10:00:00');
+  assert.equal(rows[0].links.modular, 'https://drive.google.com/open?id=F2');
+});
+
+test('sheet lama dipindah ke layout baru sekali dan data lama tetap terbaca', () => {
+  const legacyHeader = ['id', 'timestamp', 'modular', 'titik', 'uploader',
+    'link_pra_ops', 'link_modular', 'link_tenda', 'link_istirahat', 'link_branding', 'link_equipment',
+    'status_pra_ops', 'status_modular', 'status_tenda', 'status_istirahat', 'status_branding', 'status_equipment'];
+  const legacyRow = ['id-1', '2026-11-30 09:00:00', 'Modular A', 'KM 1', 'up-1',
+    'https://drive.google.com/open?id=PRA', '', '', '', '', '',
+    'diterima', '', '', '', '', ''];
+  const sheet = fakeSheet([legacyHeader, legacyRow]);
+  const ctx = loadSheetCtx(sheet);
+  assert.deepEqual(plain(ctx.readResponses_()), [{
+    row: 2, timestamp: '2026-11-30 09:00:00', modular: 'Modular A', titik: 'KM 1', uploader: 'up-1', id: 'id-1',
+    links: { pra_ops: 'https://drive.google.com/open?id=PRA', modular: '', tenda: '', istirahat: '', branding: '', equipment: '' },
+    status: { pra_ops: 'diterima', modular: '', tenda: '', istirahat: '', branding: '', equipment: '' },
+  }]);
+  assert.equal(sheet.data[0][0], 'Timestamp');
+  assert.equal(sheet.data[1][0], '2026-11-30 09:00:00');
+  assert.equal(sheet.data[1][10], 'id-1');
+  const before = JSON.stringify(sheet.data);
+  ctx.readResponses_();
+  assert.equal(JSON.stringify(sheet.data), before, 'migrasi tidak berjalan dua kali');
+});
