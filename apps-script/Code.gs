@@ -1,10 +1,13 @@
 /**
  * DB-SATGAS: backend Apps Script (satu pintu untuk semua aksi).
  * Deploy: Deploy > New deployment > Web app. Execute as: Me (akun Sales Support). Who has access: Anyone.
- * Script Properties yang wajib diisi: RESPONSE_SHEET_ID (ID Sheet response), ADMIN_PASSWORD.
+ * Script Properties yang wajib diisi: RESPONSE_SHEET_ID (ID Sheet response).
+ * Admin memakai cookie login Petrol Patrol (dicek lewat /api/auth/session), bukan password.
  * Sheet WS hanya dibaca. Jangan pernah menulis ke sana.
  */
 var WS_SHEET_ID = '1k2wXzVDoWC-z053JyOxjRpNwxoMC4yAu_2r7slTs_nE';
+var WS_FIRST_ROW = 7;                // baris 4 header, 5-6 subtotal, data mulai baris 7
+var WS_STATUS_TITIK = 'Confirm ROS'; // hanya titik dengan status ini yang tampil (59 titik)
 var DRIVE_ROOT_ID = '1e0A4Vmaw4RTur7cikjjo55_VqjG-_fw-';
 var CATEGORIES = ['pra_ops', 'modular', 'tenda', 'istirahat', 'branding', 'equipment'];
 var RESPONSE_HEADER = ['id', 'timestamp', 'modular', 'titik', 'uploader']
@@ -36,14 +39,20 @@ function doPost(e) {
 
 // ---------- Lokasi (WS read-only + tab extra) ----------
 
+// Titik publik dari tab WS: baris data mulai WS_FIRST_ROW, hanya status WS_STATUS_TITIK.
+// Kolom F = status, I = Lokasi Modular, J = link Maps, K = Titik Satgas.
 function readLocations_() {
   var ws = SpreadsheetApp.openById(WS_SHEET_ID).getSheetByName('WS');
   var n = ws.getLastRow();
-  var rows = n >= 8 ? ws.getRange(8, 9, n - 7, 3).getValues() : []; // I=modular, J=maps, K=titik
-  var base = rows.map(function (r) {
-    return { modular: str_(r[0]), maps: str_(r[1]), titik: str_(r[2]) };
-  });
+  var rows = n >= WS_FIRST_ROW ? ws.getRange(WS_FIRST_ROW, 6, n - WS_FIRST_ROW + 1, 6).getValues() : []; // F..K
+  var base = rows.filter(function (r) { return str_(r[0]) === WS_STATUS_TITIK; })
+    .map(function (r) { return { modular: str_(r[3]), maps: str_(r[4]), titik: str_(r[5]) }; });
   return base.filter(function (x) { return x.titik; }).concat(readExtra_());
+}
+
+// Kunci titik yang tahan beda spasi dan huruf besar/kecil. Dipakai untuk menggabungkan foto dan membuang duplikat.
+function locKey_(modular, titik) {
+  return (str_(modular) + '|' + str_(titik)).replace(/\s+/g, ' ').toLowerCase();
 }
 
 function readExtra_() {
@@ -172,14 +181,14 @@ function adminAccept_(p) {
 function publicPoints_() {
   var groups = {};
   readResponses_().forEach(function (o) {
-    var k = o.modular + '|' + o.titik;
+    var k = locKey_(o.modular, o.titik);
     (groups[k] = groups[k] || []).push(o);
   });
   var locs = uniqueLocs_(readLocations_());
   var coords = fillCoords_(locs, PUBLIC_COORDS_BUDGET_MS, false).coords;
 
   return locs.map(function (loc) {
-    var k = loc.modular + '|' + loc.titik;
+    var k = locKey_(loc.modular, loc.titik);
     var rows = (groups[k] || []).sort(function (a, b) { return a.timestamp < b.timestamp ? 1 : -1; });
     var areas = {};
     CATEGORIES.forEach(function (c) {
@@ -201,7 +210,7 @@ function publicPoints_() {
 function uniqueLocs_(locs) {
   var seen = {};
   return locs.filter(function (l) {
-    var k = l.modular + '|' + l.titik;
+    var k = locKey_(l.modular, l.titik);
     if (seen[k]) return false;
     seen[k] = true;
     return true;
