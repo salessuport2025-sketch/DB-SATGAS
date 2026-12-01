@@ -149,12 +149,16 @@
     }
     return {
       list: function () {
-        // Daftar SPBU dari /api/locations, digabung dengan submisi foto. Keduanya dibaca bersamaan.
-        return Promise.all([
-          request('/api/admin/submissions', { method: 'GET' }),
-          request('/api/locations', { method: 'GET' })
-        ]).then(function (r) {
-          return { items: normalize(r[0]), locs: Array.isArray(r[1]) ? r[1] : [] };
+        // Daftar SPBU dari /api/locations, digabung dengan submisi foto. Kalau submisi gagal (mis. izin Apps Script),
+        // daftar SPBU tetap tampil dan pesan galatnya dikembalikan untuk ditampilkan.
+        var subs = request('/api/admin/submissions', { method: 'GET' }).then(normalize, function (err) {
+          if (err.status === 401) throw err;
+          return { error: err.message };
+        });
+        var locs = request('/api/locations', { method: 'GET' }).then(function (r) { return Array.isArray(r) ? r : []; });
+        return Promise.all([subs, locs]).then(function (r) {
+          var failed = r[0] && !Array.isArray(r[0]) ? r[0].error : '';
+          return { items: failed ? [] : r[0], locs: r[1], error: failed };
         });
       },
       accept: function (body) {
@@ -333,6 +337,7 @@
       return client.list().then(function (data) {
         state.items = data.items;
         state.locs = data.locs;
+        showError(data.error ? 'Foto belum bisa dimuat: ' + data.error : '');
         refresh();
       });
     }
