@@ -445,14 +445,16 @@ function mineItem(it) {
   const grid = document.createElement('div');
   grid.className = 'mine-photos';
   for (const s of SLOTS) {
-    const url = it.photos && it.photos[s.key];
-    if (!url) continue;
-    const cell = document.createElement('div');
-    cell.append(
-      Object.assign(document.createElement('img'), { src: url, alt: s.title, style: 'width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px' }),
-      s.title,
-    );
-    grid.append(cell);
+    // Semua foto per kategori. Server yang lama mengirim satu URL (teks), jadi keduanya diterima.
+    const urls = [].concat((it.photos && it.photos[s.key]) || []);
+    urls.forEach((url, i) => {
+      const cell = document.createElement('div');
+      cell.append(
+        Object.assign(document.createElement('img'), { src: url, alt: `${s.title} ${i + 1}`, style: 'width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px' }),
+        urls.length > 1 ? `${s.title} ${i + 1}` : s.title,
+      );
+      grid.append(cell);
+    });
   }
   wrap.append(grid);
   return wrap;

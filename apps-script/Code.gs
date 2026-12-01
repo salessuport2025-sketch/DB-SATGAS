@@ -161,7 +161,7 @@ function mine_(p) {
   return readResponses_()
     .filter(function (o) { return o.uploader === uploader && o.timestamp.indexOf(date) === 0; })
     .map(function (o) {
-      return { id: o.id, created_at: isoTime_(o.timestamp), modular: o.modular, titik: o.titik, photos: thumbs_(o.links, 'w400') };
+      return { id: o.id, created_at: isoTime_(o.timestamp), modular: o.modular, titik: o.titik, photos: thumbsAll_(o.links, 'w400') };
     });
 }
 
@@ -244,7 +244,7 @@ function publicPoints_() {
       var diterima = areas[c].filter(function (f) { return f.status === 'diterima'; })[0];
       return diterima ? diterima.url : null;
     }).filter(Boolean)[0] || null;
-    var c = coords[str_(loc.maps)] || null;
+    var c = knownFor_(coords, loc);
     return { modular: loc.modular, titik: loc.titik, maps: loc.maps || '', mor: loc.mor || '', kategori: loc.kategori || '',
       jumlah_modular: typeof loc.jumlah_modular === 'number' ? loc.jumlah_modular : null,
       jumlah_tenda: typeof loc.jumlah_tenda === 'number' ? loc.jumlah_tenda : null,
@@ -397,31 +397,52 @@ function readResponses_() {
 var PUBLIC_COORDS_BUDGET_MS = 8000;  // /api/public/points: batas waktu resolusi per panggilan
 var WARM_COORDS_BUDGET_MS = 270000;  // aksi warmCoords: batas waktu per panggilan (di bawah 6 menit)
 
-// Tab coords di Sheet response: link, lat, lng. Hasil yang sudah pernah berhasil disimpan permanen.
+// Tab coords di Sheet response: link, lat, lng, titik (kolom D, opsional). Hasil yang sudah pernah berhasil disimpan permanen.
+// Titik (nama titik, misalnya "KM 36 A") dipakai untuk mencocokkan kalau link di WS tidak berguna, misalnya link rute.
 function coordsSheet_() {
   var ss = SpreadsheetApp.openById(prop_('RESPONSE_SHEET_ID'));
   var sh = ss.getSheetByName('coords');
   if (!sh) {
     sh = ss.insertSheet('coords');
-    sh.appendRow(['link', 'lat', 'lng']);
+    sh.appendRow(['link', 'lat', 'lng', 'titik']);
+  } else if (!str_(sh.getRange(1, 4).getValue())) {
+    sh.getRange(1, 4).setValue('titik');
   }
   return sh;
 }
 
-// Tab coords adalah sumber utama koordinat. Angka boleh berformat koma desimal (3,6) atau titik (3.6).
-// Baris dengan link rute (/maps/dir/) atau koordinat tidak wajar dilewati.
+// Baca tab coords. Angka boleh berformat koma desimal (3,6) atau titik (3.6). Baris tanpa koordinat wajar dilewati.
+// Baris dengan link rute (/maps/dir/) tetap dibaca: baris tab adalah keputusan manual. Penolakan link rute
+// hanya berlaku pada hasil resolusi otomatis (resolveMapsDetail_).
+// Hasil: { link: {lat, lng} } dan { 'titik:<nama>': {lat, lng} }. Baris terakhir menang. Link boleh kosong kalau titik diisi.
 function readCoords_() {
   var sh = coordsSheet_();
   var n = sh.getLastRow();
   var map = {};
   if (n < 2) return map;
-  sh.getRange(2, 1, n - 1, 3).getValues().forEach(function (r) {
+  sh.getRange(2, 1, n - 1, 4).getValues().forEach(function (r) {
     var link = str_(r[0]);
-    if (!link || isDirLink_(link)) return;
+    var titik = normText_(r[3]);
+    if (!link && !titik) return;
     var lat = numDec_(r[1]), lng = numDec_(r[2]);
-    if (validCoord_(lat, lng)) map[link] = { lat: lat, lng: lng };
+    if (!validCoord_(lat, lng)) return;
+    if (link) map[link] = { lat: lat, lng: lng };
+    if (titik) map[coordKeyTitik_(titik)] = { lat: lat, lng: lng };
   });
   return map;
+}
+
+// Kunci nama titik di peta koordinat. Awalan titik: tidak bisa bentrok dengan link (selalu diawali http) atau teks koordinat.
+function coordKeyTitik_(titik) {
+  return 'titik:' + normText_(titik);
+}
+
+// Koordinat satu titik WS dari peta koordinat: lewat link dulu, lalu lewat nama titik. Null kalau tidak ada.
+function knownFor_(known, loc) {
+  var link = linkOf_(loc.maps);
+  if (link && known[link]) return known[link];
+  var t = normText_(loc.titik);
+  return (t && known[coordKeyTitik_(t)]) || null;
 }
 
 // Angka dari sel: angka biasa, atau teks dengan koma desimal ("-6,2"). Selain itu NaN.
@@ -469,21 +490,23 @@ function fillCoords_(locs, budgetMs, force) {
   var fresh = [];
   var failed = [];
   var seenLinks = {};
+  var attempted = {};
   var deferred = 0;
   var recent = 0;
   var noLink = 0;
   locs.forEach(function (loc) {
     var link = linkOf_(loc.maps);
-    if (!link) { noLink++; return; }
-    if (seenLinks[link]) return;
+    if (!link) { if (!knownFor_(known, loc)) noLink++; return; }
     seenLinks[link] = true;
-    if (known[link]) return;
+    if (knownFor_(known, loc)) return; // sudah ada di tab coords, lewat link atau nama titik
+    if (attempted[link]) return;
+    attempted[link] = true;
     if (!force && cache.get(cacheKey_('miss:', link))) { recent++; return; }
     if (Date.now() - start > budgetMs) { deferred++; return; }
     var d = coordsFor_(link);
     if (d.ok) {
       known[link] = { lat: d.lat, lng: d.lng };
-      fresh.push([link, d.lat, d.lng]);
+      fresh.push([link, d.lat, d.lng, '']);
     } else {
       cache.put(cacheKey_('miss:', link), '1', 3600);
       failed.push({ titik: str_(loc.titik), link: link, reason: d.reason, code: d.code || 0, finalUrl: d.finalUrl || link });
@@ -494,7 +517,7 @@ function fillCoords_(locs, budgetMs, force) {
     lock.waitLock(20000);
     try {
       var sh = coordsSheet_();
-      sh.getRange(sh.getLastRow() + 1, 1, fresh.length, 3).setValues(fresh);
+      sh.getRange(sh.getLastRow() + 1, 1, fresh.length, 4).setValues(fresh);
     } finally {
       lock.releaseLock();
     }
@@ -649,6 +672,7 @@ function saveCoords_(p) {
       return;
     }
     var links = [];
+    var nama = str_(it.titik); // disimpan ke kolom D; kalau lewat WS, pakai ejaan dari WS
     if (str_(it.maps)) {
       var direct = linkOf_(it.maps);
       if (direct) links.push(direct);
@@ -660,7 +684,7 @@ function saveCoords_(p) {
         if (!wantT || normText_(loc.titik) !== wantT) return;
         if (wantM && normText_(loc.modular) !== wantM) return;
         ada = true;
-        if (loc.maps) links.push(loc.maps);
+        if (loc.maps) { links.push(loc.maps); nama = str_(loc.titik); }
       });
       if (!links.length) {
         skipped.push({ titik: label, reason: ada ? 'titik tidak punya link Maps di WS' : 'titik tidak ditemukan di WS' });
@@ -668,9 +692,9 @@ function saveCoords_(p) {
       }
     }
     if (!links.length) { skipped.push({ titik: label, reason: 'link Maps tidak valid' }); return; }
-    var titikLinks = links.filter(function (l) { return !isDirLink_(l); });
-    if (!titikLinks.length) { skipped.push({ titik: label, reason: 'link rute (/maps/dir/), bukan titik' }); return; }
-    titikLinks.forEach(function (link) { updates[link] = { lat: lat, lng: lng }; });
+    // Input manual: link rute (/maps/dir/) boleh, karena koordinat dari orang sudah berupa titik.
+    // Nama titik ikut disimpan di kolom D supaya titik bisa dicocokkan lewat nama.
+    links.forEach(function (link) { updates[link] = { lat: lat, lng: lng, titik: nama }; });
   });
   var w = { updated: 0, added: 0 };
   if (Object.keys(updates).length) {
@@ -686,22 +710,27 @@ function saveCoords_(p) {
     skippedCount: skipped.length, skipped: skipped.slice(0, FAILED_LIST_MAX) };
 }
 
-// Tulis koordinat per link: baris yang sudah ada diganti, yang belum ada ditambahkan di bawah. Panggil di dalam lock.
+// Tulis koordinat per link: baris yang sudah ada diganti (kolom titik dibiarkan kalau tidak diisi),
+// yang belum ada ditambahkan di bawah. Panggil di dalam lock.
 function writeCoords_(updates) {
   var sh = coordsSheet_();
   var n = sh.getLastRow();
-  var rows = n >= 2 ? sh.getRange(2, 1, n - 1, 3).getValues() : [];
+  var rows = n >= 2 ? sh.getRange(2, 1, n - 1, 4).getValues() : [];
   var rowOf = {};
   rows.forEach(function (r, i) { var link = str_(r[0]); if (link) rowOf[link] = i; });
   var added = [];
   var updated = 0;
   Object.keys(updates).forEach(function (link) {
-    var row = [link, updates[link].lat, updates[link].lng];
-    if (rowOf[link] !== undefined) { rows[rowOf[link]] = row; updated++; }
-    else added.push(row);
+    var u = updates[link];
+    if (rowOf[link] !== undefined) {
+      rows[rowOf[link]] = [link, u.lat, u.lng, u.titik || str_(rows[rowOf[link]][3])];
+      updated++;
+    } else {
+      added.push([link, u.lat, u.lng, u.titik || '']);
+    }
   });
-  if (updated) sh.getRange(2, 1, rows.length, 3).setValues(rows);
-  if (added.length) sh.getRange(sh.getLastRow() + 1, 1, added.length, 3).setValues(added);
+  if (updated) sh.getRange(2, 1, rows.length, 4).setValues(rows);
+  if (added.length) sh.getRange(sh.getLastRow() + 1, 1, added.length, 4).setValues(added);
   return { updated: updated, added: added.length };
 }
 
@@ -778,7 +807,7 @@ function runCoordsReport() {
     var link = linkOf_(loc.maps);
     if (!link) { r.tanpa_link++; return; }
     r.dengan_link++;
-    if (known[link]) r.berkoordinat++;
+    if (knownFor_(known, loc)) r.berkoordinat++;
     else r.tanpa_koordinat++;
   });
   var json = JSON.stringify(r);
@@ -789,12 +818,12 @@ function runCoordsReport() {
 
 // ---------- Utilitas ----------
 
-// Klien menampilkan satu foto per kategori, yaitu yang pertama kalau satu sel berisi beberapa link.
-function thumbs_(links, sz) {
+// Semua foto per kategori sebagai thumbnail: {kategori: [url, ...]}. Kategori tanpa foto tidak ikut.
+function thumbsAll_(links, sz) {
   var out = {};
   CATEGORIES.forEach(function (c) {
-    var first = linksOf_(links[c])[0];
-    if (first) out[c] = thumb_(first, sz);
+    var list = linksOf_(links[c]).map(function (l) { return thumb_(l, sz); }).filter(Boolean);
+    if (list.length) out[c] = list;
   });
   return out;
 }
