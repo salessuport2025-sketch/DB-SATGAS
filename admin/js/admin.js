@@ -47,9 +47,29 @@
         row.ada[it.kategori] += 1;
       }
     });
-    return Array.from(map.values()).sort(function (a, b) {
-      return a.modular.localeCompare(b.modular, 'id') || a.titik.localeCompare(b.titik, 'id');
+    return Array.from(map.values()).sort(byLokasi);
+  }
+
+  function byLokasi(a, b) {
+    return a.modular.localeCompare(b.modular, 'id') || a.titik.localeCompare(b.titik, 'id');
+  }
+
+  // Semua SPBU dari /api/locations (59 titik). Titik tanpa submisi tetap ada dengan angka 0.
+  function allRows(items, locs) {
+    var rows = groupRows(items);
+    var have = {};
+    rows.forEach(function (r) { have[r.key] = true; });
+    (locs || []).forEach(function (l) {
+      var modular = l.modular || '';
+      var titik = l.titik || '';
+      var key = modular + '\u0001' + titik;
+      if (have[key]) return;
+      have[key] = true;
+      var zero = {}, none = {};
+      CATEGORIES.forEach(function (c) { zero[c] = 0; none[c] = 0; });
+      rows.push({ key: key, modular: modular, titik: titik, submisi: 0, diterima: zero, ada: none, items: [] });
     });
+    return rows.sort(byLokasi);
   }
 
   function filterRows(rows, q) {
@@ -113,10 +133,10 @@
       var store = null;
       return {
         list: function () {
-          if (store) return Promise.resolve(store);
+          if (store) return Promise.resolve({ items: store, locs: [] });
           return fetch('mock/submissions.json').then(function (r) { return r.json(); }).then(function (d) {
             store = normalize(d);
-            return store;
+            return { items: store, locs: [] };
           });
         },
         accept: function (body) {
@@ -129,7 +149,13 @@
     }
     return {
       list: function () {
-        return request('/api/admin/submissions', { method: 'GET' }).then(normalize);
+        // Daftar SPBU dari /api/locations, digabung dengan submisi foto. Keduanya dibaca bersamaan.
+        return Promise.all([
+          request('/api/admin/submissions', { method: 'GET' }),
+          request('/api/locations', { method: 'GET' })
+        ]).then(function (r) {
+          return { items: normalize(r[0]), locs: Array.isArray(r[1]) ? r[1] : [] };
+        });
       },
       accept: function (body) {
         return request('/api/admin/accept', { method: 'POST', body: JSON.stringify(body) });
@@ -142,6 +168,7 @@
     PAGE_SIZES: PAGE_SIZES,
     normalize: normalize,
     groupRows: groupRows,
+    allRows: allRows,
     filterRows: filterRows,
     paginate: paginate,
     fmtDate: fmtDate,
@@ -157,7 +184,7 @@
     var $ = function (id) { return document.getElementById(id); };
     var params = new URLSearchParams(root.location ? root.location.search : '');
     var client = c.createClient({ mock: params.get('mock') === '1' });
-    var state = { items: [], busy: {}, q: '', page: 1, size: 25, openKey: null, tab: c.CATEGORIES[0] };
+    var state = { items: [], locs: [], busy: {}, q: '', page: 1, size: 25, openKey: null, tab: c.CATEGORIES[0] };
 
     function el(tag, attrs, kids) {
       var n = document.createElement(tag);
@@ -171,11 +198,11 @@
     }
 
     function findRow(key) {
-      return c.groupRows(state.items).find(function (r) { return r.key === key; });
+      return c.allRows(state.items, state.locs).find(function (r) { return r.key === key; });
     }
 
     function renderTable() {
-      var rows = c.filterRows(c.groupRows(state.items), state.q);
+      var rows = c.filterRows(c.allRows(state.items, state.locs), state.q);
       var pg = c.paginate(rows, state.page, state.size);
       state.page = pg.page;
       var tbody = $('rows');
@@ -303,8 +330,9 @@
     function showError(msg) { $('pageMsg').textContent = msg || ''; }
 
     function load() {
-      return client.list().then(function (items) {
-        state.items = items;
+      return client.list().then(function (data) {
+        state.items = data.items;
+        state.locs = data.locs;
         refresh();
       });
     }

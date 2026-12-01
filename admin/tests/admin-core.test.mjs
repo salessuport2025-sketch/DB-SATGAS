@@ -65,3 +65,12 @@ test('normalize menerima array atau { items } dan mengubah kunci kategori ke lab
   const rows = core.groupRows(core.normalize([{ modular: 'M', titik: 'T', kategori: 'istirahat', status: 'diterima' }]));
   assert.equal(rows[0].diterima['Tempat Istirahat (Tenda/Kontainer/Kontrakan)'], 1);
 });
+
+test('allRows menambahkan SPBU tanpa submisi dengan angka nol', () => {
+  const rows = core.allRows(items, [{ modular: 'Modular A', titik: '1' }, { modular: 'Modular Z', titik: '9' }]);
+  assert.equal(rows.length, 3, 'dua SPBU lama, satu baru');
+  const z = rows.find((r) => r.titik === '9');
+  assert.equal(z.submisi, 0);
+  assert.equal(z.ada['Modular'], 0);
+  assert.equal(rows.find((r) => r.titik === '1').submisi, 2, 'titik yang sudah ada tidak digandakan');
+});
