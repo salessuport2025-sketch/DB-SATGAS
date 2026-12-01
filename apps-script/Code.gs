@@ -361,6 +361,8 @@ function coordsSheet_() {
   return sh;
 }
 
+// Tab coords adalah sumber utama koordinat. Angka boleh berformat koma desimal (3,6) atau titik (3.6).
+// Baris dengan link rute (/maps/dir/) atau koordinat tidak wajar dilewati.
 function readCoords_() {
   var sh = coordsSheet_();
   var n = sh.getLastRow();
@@ -368,9 +370,35 @@ function readCoords_() {
   if (n < 2) return map;
   sh.getRange(2, 1, n - 1, 3).getValues().forEach(function (r) {
     var link = str_(r[0]);
-    if (link && r[1] !== '' && r[2] !== '') map[link] = { lat: Number(r[1]), lng: Number(r[2]) };
+    if (!link || isDirLink_(link)) return;
+    var lat = numDec_(r[1]), lng = numDec_(r[2]);
+    if (validCoord_(lat, lng)) map[link] = { lat: lat, lng: lng };
   });
   return map;
+}
+
+// Angka dari sel: angka biasa, atau teks dengan koma desimal ("-6,2"). Selain itu NaN.
+function numDec_(v) {
+  if (typeof v === 'number') return v;
+  var s = str_(v).replace(/\s+/g, '').replace(',', '.');
+  return s === '' ? NaN : Number(s);
+}
+
+// Pusat peta default. Koordinat yang jatuh di sini bukan lokasi titik, jadi ditolak.
+var COORD_CENTERS = [{ lat: 0.4126382, lng: 100.8438019 }];
+
+// Koordinat wajar: dalam rentang lat/lng dan bukan pusat peta.
+function validCoord_(lat, lng) {
+  if (!isFinite(lat) || !isFinite(lng)) return false;
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return false;
+  return !COORD_CENTERS.some(function (c) {
+    return Math.abs(c.lat - lat) < 1e-6 && Math.abs(c.lng - lng) < 1e-6;
+  });
+}
+
+// Link rute (/maps/dir/) menunjuk jalur, bukan titik. Koordinat di dalamnya tidak dipakai.
+function isDirLink_(s) {
+  return /\/maps\/dir\//i.test(String(s || ''));
 }
 
 // Batas daftar gagal di balasan, batas item jalur cadangan saveCoords, dan batas redirect.
@@ -453,16 +481,17 @@ function warmCoords_() {
   return out;
 }
 
-// Koordinat untuk satu link, beserta alasannya kalau gagal. Hasil berhasil di-cache 6 jam (kunci maps2:).
-// Null tidak di-cache, supaya bisa dicoba lagi. Awalan maps2: membuang cache lama yang sempat menyimpan null.
+// Koordinat untuk satu link, beserta alasannya kalau gagal. Tab coords dibaca dulu (lewat readCoords_);
+// fungsi ini hanya dipakai untuk link yang belum ada di tab. Hasil berhasil di-cache 6 jam (kunci maps3:),
+// dan hanya hasil yang wajar yang disimpan. Awalan maps3: membuang cache lama.
 function coordsFor_(link) {
   var s = linkOf_(link);
   if (!s) return { ok: false, reason: 'tidak ada link', code: 0, finalUrl: '' };
   var cache = CacheService.getScriptCache();
-  var hit = cache.get(cacheKey_('maps2:', s));
+  var hit = cache.get(cacheKey_('maps3:', s));
   if (hit) {
     var c = JSON.parse(hit);
-    return { ok: true, lat: c.lat, lng: c.lng, code: 0, finalUrl: s };
+    if (validCoord_(c.lat, c.lng)) return { ok: true, lat: c.lat, lng: c.lng, code: 0, finalUrl: s };
   }
   var d;
   try {
@@ -470,7 +499,7 @@ function coordsFor_(link) {
   } catch (err) {
     d = { ok: false, reason: 'error: ' + err, code: 0, finalUrl: s };
   }
-  if (d.ok) cache.put(cacheKey_('maps2:', s), JSON.stringify({ lat: d.lat, lng: d.lng }), 21600);
+  if (d.ok) cache.put(cacheKey_('maps3:', s), JSON.stringify({ lat: d.lat, lng: d.lng }), 21600);
   else Logger.log('resolveMaps_ gagal untuk ' + s + ': ' + d.reason);
   return d;
 }
@@ -486,8 +515,12 @@ function resolveMapsDetail_(url) {
   var cur = url;
   var code = 0;
   for (var hop = 0; hop <= MAPS_MAX_HOPS; hop++) {
+    if (isDirLink_(cur)) return { ok: false, reason: 'link rute (/maps/dir/), bukan titik', code: code, finalUrl: cur };
     var direct = parseCoords_(cur);
-    if (direct) return { ok: true, lat: direct.lat, lng: direct.lng, code: code, finalUrl: cur };
+    if (direct) {
+      if (validCoord_(direct.lat, direct.lng)) return { ok: true, lat: direct.lat, lng: direct.lng, code: code, finalUrl: cur };
+      return { ok: false, reason: 'koordinat pusat peta, ditolak', code: code, finalUrl: cur };
+    }
     var res;
     try {
       res = UrlFetchApp.fetch(cur, { followRedirects: false, muteHttpExceptions: true, headers: MAPS_HEADERS });
@@ -544,7 +577,7 @@ function coordsInHtml_(html) {
   var m;
   while ((m = re.exec(text))) {
     var c = parseCoords_(m[0]);
-    if (c) return c;
+    if (c && validCoord_(c.lat, c.lng)) return c;
   }
   return null;
 }
@@ -564,7 +597,7 @@ function saveCoords_(p) {
     var label = str_(it.titik) || str_(it.maps) || 'item ' + (i + 1);
     var lat = str_(it.lat) === '' ? NaN : Number(it.lat);
     var lng = str_(it.lng) === '' ? NaN : Number(it.lng);
-    if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+    if (!validCoord_(lat, lng)) {
       skipped.push({ titik: label, reason: 'lat/lng tidak valid' });
       return;
     }
@@ -588,7 +621,9 @@ function saveCoords_(p) {
       }
     }
     if (!links.length) { skipped.push({ titik: label, reason: 'link Maps tidak valid' }); return; }
-    links.forEach(function (link) { updates[link] = { lat: lat, lng: lng }; });
+    var titikLinks = links.filter(function (l) { return !isDirLink_(l); });
+    if (!titikLinks.length) { skipped.push({ titik: label, reason: 'link rute (/maps/dir/), bukan titik' }); return; }
+    titikLinks.forEach(function (link) { updates[link] = { lat: lat, lng: lng }; });
   });
   var w = { updated: 0, added: 0 };
   if (Object.keys(updates).length) {
