@@ -9,7 +9,7 @@ export const CATEGORIES = [
   ["equipment", "Equipment Pendukung"],
 ];
 
-export const PAGE_SIZE = 6; // satu halaman = grid 3 x 2
+export const PAGE_SIZE = 6; // satu halaman foto = grid 2 x 3
 
 // Hanya terima link http(s). Selain itu dianggap kosong (cegah javascript: dan data: aneh).
 // base dipakai untuk path relatif (mock lokal); API asli memberi URL https penuh.
@@ -61,4 +61,45 @@ export function pageOf(items, page, size = PAGE_SIZE) {
   const current = Math.min(Math.max(1, page), pages);
   const start = (current - 1) * size;
   return { items: items.slice(start, start + size), page: current, pages };
+}
+
+// Kelengkapan titik = berapa kategori sudah punya minimal satu foto.
+// level: none (0 kategori), full (semua kategori), partial (sebagian).
+export function completeness(p) {
+  const total = CATEGORIES.length;
+  const filled = CATEGORIES.filter(([key]) => (p.areas?.[key]?.length ?? 0) > 0).length;
+  const level = filled === 0 ? "none" : filled === total ? "full" : "partial";
+  return { filled, total, level };
+}
+
+// Titik punya foto di kategori ini? Kategori kosong berarti semua titik lolos.
+export function hasPhotosIn(p, cat) {
+  return !cat || (p.areas?.[cat]?.length ?? 0) > 0;
+}
+
+// Urutkan per Lokasi Modular, lalu Titik. Angka dibandingkan sebagai angka ("KM 9" sebelum "KM 10").
+// Mengembalikan salinan; array asli tidak berubah.
+const collator = new Intl.Collator("id", { numeric: true, sensitivity: "base" });
+export function sortPoints(points) {
+  return points.slice().sort((a, b) => collator.compare(a.modular, b.modular) || collator.compare(a.titik, b.titik));
+}
+
+// Cari semua kata di Lokasi Modular dan Titik, tanpa huruf besar/kecil. Kosong berarti semua titik.
+export function searchPoints(points, query) {
+  const words = String(query ?? "").trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return points;
+  return points.filter((p) => {
+    const hay = `${p.modular} ${p.titik}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+}
+
+// Alamat form upload untuk popup dashboard. Lokasi hanya dikunci kalau modular dan titik ada.
+export function uploadUrl(loc) {
+  const params = new URLSearchParams({ embed: "1" });
+  if (loc?.modular && loc?.titik) {
+    params.set("modular", loc.modular);
+    params.set("titik", loc.titik);
+  }
+  return `/form/?${params.toString()}`;
 }

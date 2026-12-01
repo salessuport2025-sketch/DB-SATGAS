@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizePoints, safeUrl, pageOf } from "../js/core.js";
+import { normalizePoints, safeUrl, pageOf, completeness, hasPhotosIn, sortPoints, searchPoints, uploadUrl, CATEGORIES } from "../js/core.js";
 
 test("safeUrl hanya menerima http dan https", () => {
   assert.equal(safeUrl("https://a.id/x.jpg"), "https://a.id/x.jpg");
@@ -38,4 +38,44 @@ test("pageOf membagi 6 per halaman dan menjepit nomor halaman", () => {
 test("path relatif dan file mock diterima kalau base http", () => {
   const out = normalizePoints([{ titik: "M", lat: 1, lng: 2, snapshot_url: "mock/img/a.svg" }], "http://localhost:8080/index.html");
   assert.equal(out[0].snapshot, "http://localhost:8080/mock/img/a.svg");
+});
+
+const pt = (modular, titik, areas = {}) => ({
+  modular, titik, maps: null, lat: null, lng: null, snapshot: null,
+  areas: { pra_ops: [], modular: [], tenda: [], istirahat: [], branding: [], equipment: [], ...areas },
+});
+
+test("completeness: 0 kategori = none, 6 kategori = full, sebagian = partial", () => {
+  assert.deepEqual(completeness(pt("M", "A")), { filled: 0, total: 6, level: "none" });
+  assert.equal(completeness(pt("M", "A", { tenda: ["u"] })).level, "partial");
+  const full = Object.fromEntries(CATEGORIES.map(([k]) => [k, ["u"]]));
+  assert.deepEqual(completeness(pt("M", "A", full)), { filled: 6, total: 6, level: "full" });
+});
+
+test("hasPhotosIn: kategori kosong meloloskan semua titik", () => {
+  const p = pt("M", "A", { tenda: ["u"] });
+  assert.equal(hasPhotosIn(p, ""), true);
+  assert.equal(hasPhotosIn(p, "tenda"), true);
+  assert.equal(hasPhotosIn(p, "pra_ops"), false);
+});
+
+test("sortPoints mengurutkan modular lalu titik tanpa mengubah array asli", () => {
+  const input = [pt("B", "2"), pt("A", "10"), pt("A", "9")];
+  const out = sortPoints(input).map((p) => `${p.modular}${p.titik}`);
+  assert.deepEqual(out, ["A9", "A10", "B2"]);
+  assert.equal(input[0].modular, "B");
+});
+
+test("searchPoints mencari semua kata di modular dan titik, tanpa huruf besar/kecil", () => {
+  const list = [pt("Sumut 1", "KM 41 Binjai"), pt("Riau", "Dumai Center")];
+  assert.equal(searchPoints(list, "").length, 2);
+  assert.equal(searchPoints(list, "  binjai  ").length, 1);
+  assert.equal(searchPoints(list, "sumut dumai").length, 0);
+  assert.equal(searchPoints(list, "RIAU").length, 1);
+});
+
+test("uploadUrl mengunci lokasi hanya kalau modular dan titik ada", () => {
+  assert.equal(uploadUrl(null), "/form/?embed=1");
+  assert.equal(uploadUrl({ modular: "Sumut 1", titik: "KM 41" }), "/form/?embed=1&modular=Sumut+1&titik=KM+41");
+  assert.equal(uploadUrl({ modular: "Sumut 1" }), "/form/?embed=1");
 });
