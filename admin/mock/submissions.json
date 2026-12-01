@@ -1,0 +1,14 @@
+{
+  "items": [
+    { "id": "s-001", "modular": "Modular A", "titik": "14245426", "kategori": "Pra Ops", "uploader": "Budi", "foto_url": "mock/foto/placeholder.svg", "created_at": "2026-11-20T08:15:00", "status": "diterima" },
+    { "id": "s-002", "modular": "Modular A", "titik": "14245426", "kategori": "Pra Ops", "uploader": "Sari", "foto_url": "mock/foto/placeholder.svg", "created_at": "2026-11-21T09:30:00", "status": "" },
+    { "id": "s-003", "modular": "Modular A", "titik": "14245426", "kategori": "Modular", "uploader": "Budi", "foto_url": "mock/foto/placeholder.svg", "created_at": "2026-11-22T10:00:00", "status": "" },
+    { "id": "s-004", "modular": "Modular A", "titik": "14245426", "kategori": "Branding & Signed", "uploader": "Andi", "foto_url": "https://contoh.invalid/foto.jpg", "created_at": "2026-11-22T11:45:00", "status": "diterima" },
+    { "id": "s-005", "modular": "Modular A", "titik": "14245427", "kategori": "Tenda Kemasan", "uploader": "Sari", "foto_url": "", "created_at": "2026-11-23T07:05:00", "status": "" },
+    { "id": "s-006", "modular": "Modular A", "titik": "14245427", "kategori": "Equipment Pendukung", "uploader": "Andi", "foto_url": "javascript:alert(1)", "created_at": "2026-11-23T07:20:00", "status": "" },
+    { "id": "s-007", "modular": "Modular B", "titik": "31100012", "kategori": "Tempat Istirahat", "uploader": "Rina", "foto_url": "mock/foto/placeholder.svg", "created_at": "2026-11-24T13:00:00", "status": "diterima" },
+    { "id": "s-008", "modular": "Modular B", "titik": "31100012", "kategori": "Tempat Istirahat", "uploader": "Budi", "foto_url": "mock/foto/placeholder.svg", "created_at": "2026-11-25T16:10:00", "status": "diterima" },
+    { "id": "s-009", "modular": "Modular B", "titik": "31100012", "kategori": "Pra Ops", "uploader": "Rina", "foto_url": "mock/foto/placeholder.svg", "created_at": "2026-11-26T08:00:00", "status": "" },
+    { "id": "s-010", "modular": "Modular C", "titik": "44100001", "kategori": "Modular", "uploader": "Dewi", "foto_url": "mock/foto/placeholder.svg", "created_at": "2026-11-27T12:00:00", "status": "" }
+  ]
+}

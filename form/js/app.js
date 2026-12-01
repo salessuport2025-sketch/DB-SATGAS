@@ -1,0 +1,388 @@
+// Form publik upload foto Satgas. Tanpa build, tanpa login.
+// Kontrak API: GET /api/locations, POST /api/spbu, POST /api/submit, GET /api/mine
+const SLOTS = [
+  { key: 'pra_ops', title: 'Pra Ops', items: 'Terra, Commisioning' },
+  { key: 'modular', title: 'Modular', items: '' },
+  { key: 'tenda', title: 'Tenda Kemasan', items: '' },
+  { key: 'istirahat', title: 'Tempat Istirahat', items: 'Tenda, Kontainer, Kontrakan' },
+  { key: 'branding', title: 'Branding & Signed', items: 'Totem, Sign Jarak, Spanduk Roll Banner' },
+  { key: 'equipment', title: 'Equipment Pendukung', items: '' },
+];
+const FW = 800, FH = 600; // ukuran kotak crop (rasio 4:3), dalam piksel canvas pratinjau
+const OUT_W = 1600, OUT_H = 1200; // hasil akhir, sisi panjang ~1600px
+
+const $ = (id) => document.getElementById(id);
+const state = { locations: [], photos: {}, uploader: getUploaderId(), crop: null };
+
+function getUploaderId() {
+  try {
+    let id = localStorage.getItem('satgas_uploader');
+    if (!id) {
+      id = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
+      localStorage.setItem('satgas_uploader', id);
+    }
+    return id;
+  } catch {
+    // shortcut: localStorage diblokir, ID baru tiap buka halaman; "Foto saya" tidak akan menampilkan foto lama. Batas: browser privat. Naikkan: pakai cookie atau login.
+    return 'anon-' + Math.random().toString(36).slice(2);
+  }
+}
+
+function setMsg(id, text, isErr = false) {
+  const p = $(id);
+  p.textContent = text;
+  p.className = 'msg' + (text ? (isErr ? ' err' : ' ok') : '');
+}
+
+function opt(value) {
+  return Object.assign(document.createElement('option'), { value });
+}
+
+function uniqueSorted(arr) {
+  return [...new Set(arr.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id'));
+}
+
+function findLocation() {
+  const mod = $('modular').value.trim();
+  const titik = $('titik').value.trim();
+  return state.locations.find((l) => l.modular === mod && l.titik === titik);
+}
+
+function renderLists() {
+  $('dl-modular').replaceChildren(...uniqueSorted(state.locations.map((l) => l.modular)).map(opt));
+  const mod = $('modular').value.trim();
+  const titik = state.locations.filter((l) => !mod || l.modular === mod).map((l) => l.titik);
+  $('dl-titik').replaceChildren(...uniqueSorted(titik).map(opt));
+  updateMaps();
+}
+
+function updateMaps() {
+  const loc = findLocation();
+  const a = $('maps');
+  const ok = loc && /^https?:\/\//.test(loc.maps || '');
+  a.hidden = !ok;
+  if (ok) a.href = loc.maps;
+}
+
+async function loadLocations() {
+  const res = await fetch('/api/locations');
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  state.locations = await res.json();
+  renderLists();
+}
+
+// ---------- Kartu foto ----------
+function renderCards() {
+  $('cards').replaceChildren(...SLOTS.map(slotCard));
+}
+
+function slotCard(s) {
+  const thumb = document.createElement('div');
+  thumb.className = 'thumb';
+  const url = state.photos[s.key];
+  if (url) {
+    thumb.classList.add('has');
+    thumb.append(Object.assign(document.createElement('img'), { src: url, alt: s.title, style: 'width:100%;height:100%;object-fit:cover' }));
+  } else {
+    thumb.textContent = 'Belum ada foto';
+  }
+
+  const pick = (capture) => {
+    const label = document.createElement('label');
+    label.className = 'btn';
+    label.append(capture ? '📷 Kamera' : '🖼 Galeri');
+    const input = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*', className: 'sr' });
+    if (capture) input.setAttribute('capture', 'environment');
+    input.addEventListener('change', () => {
+      const file = input.files[0];
+      input.value = '';
+      if (file) openCropper(s.key, file);
+    });
+    label.append(input);
+    return label;
+  };
+
+  const btns = document.createElement('div');
+  btns.className = 'pbtns';
+  btns.append(pick(true), pick(false));
+
+  const card = document.createElement('div');
+  card.className = 'pcard';
+  const h = Object.assign(document.createElement('h3'), { textContent: s.title });
+  card.append(h);
+  if (s.items) card.append(Object.assign(document.createElement('div'), { className: 'items', textContent: s.items }));
+  card.append(thumb, btns);
+  if (url) {
+    const del = Object.assign(document.createElement('button'), { type: 'button', className: 'link', textContent: 'Hapus foto' });
+    del.addEventListener('click', () => { delete state.photos[s.key]; renderCards(); });
+    card.append(del);
+  }
+  return card;
+}
+
+// ---------- Editor crop ----------
+function openCropper(slot, file) {
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    URL.revokeObjectURL(url);
+    const s0 = Math.max(FW / img.naturalWidth, FH / img.naturalHeight);
+    state.crop = { slot, img, s0, zoom: 1, ox: 0, oy: 0 };
+    state.crop.ox = FW / 2 - (img.naturalWidth * s0) / 2;
+    state.crop.oy = FH / 2 - (img.naturalHeight * s0) / 2;
+    $('zoom').value = '1';
+    clampCrop();
+    $('cropper').hidden = false;
+    drawCrop();
+  };
+  img.onerror = () => {
+    URL.revokeObjectURL(url);
+    setMsg('form-msg', 'Foto tidak bisa dibuka. Coba foto lain.', true);
+  };
+  img.src = url;
+}
+
+function cropScale() { return state.crop.s0 * state.crop.zoom; }
+
+function clampCrop() {
+  const c = state.crop;
+  const sc = cropScale();
+  c.ox = Math.min(0, Math.max(FW - c.img.naturalWidth * sc, c.ox));
+  c.oy = Math.min(0, Math.max(FH - c.img.naturalHeight * sc, c.oy));
+}
+
+function drawCrop() {
+  const c = state.crop;
+  const cv = $('crop-canvas');
+  const ctx = cv.getContext('2d');
+  const sc = cropScale();
+  ctx.fillStyle = '#111';
+  ctx.fillRect(0, 0, FW, FH);
+  ctx.drawImage(c.img, c.ox, c.oy, c.img.naturalWidth * sc, c.img.naturalHeight * sc);
+}
+
+function setZoom(z) {
+  const c = state.crop;
+  const oldSc = cropScale();
+  const cx = (FW / 2 - c.ox) / oldSc; // titik tengah kotak dalam koordinat foto
+  const cy = (FH / 2 - c.oy) / oldSc;
+  c.zoom = z;
+  const sc = cropScale();
+  c.ox = FW / 2 - cx * sc;
+  c.oy = FH / 2 - cy * sc;
+  clampCrop();
+  drawCrop();
+}
+
+// Penajaman ringan: kernel 3x3, tengah 2, tetangga -0.25 (jumlah bobot 1, warna rata tidak berubah).
+function sharpen(ctx, w, h) {
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  const src = new Uint8ClampedArray(d);
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      for (let ch = 0; ch < 3; ch++) {
+        const i = (y * w + x) * 4 + ch;
+        d[i] = src[i] * 2 - 0.25 * (src[i - 4] + src[i + 4] + src[i - w * 4] + src[i + w * 4]);
+      }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+function finishCrop() {
+  const c = state.crop;
+  const out = document.createElement('canvas');
+  out.width = OUT_W;
+  out.height = OUT_H;
+  const ctx = out.getContext('2d');
+  const k = OUT_W / FW; // 2x dari pratinjau
+  const sc = cropScale();
+  ctx.filter = 'contrast(1.06) saturate(1.05) brightness(1.02)'; // Safari lama mengabaikan ini, tidak apa-apa
+  ctx.drawImage(c.img, c.ox * k, c.oy * k, c.img.naturalWidth * sc * k, c.img.naturalHeight * sc * k);
+  ctx.filter = 'none';
+  sharpen(ctx, OUT_W, OUT_H);
+  state.photos[c.slot] = out.toDataURL('image/jpeg', 0.85);
+  state.crop = null;
+  $('cropper').hidden = true;
+  renderCards();
+}
+
+(function bindCrop() {
+  const cv = $('crop-canvas');
+  let drag = null;
+  cv.addEventListener('pointerdown', (e) => {
+    drag = { x: e.clientX, y: e.clientY, ox: state.crop.ox, oy: state.crop.oy };
+    cv.setPointerCapture(e.pointerId);
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!drag || !state.crop) return;
+    const k = FW / cv.getBoundingClientRect().width;
+    state.crop.ox = drag.ox + (e.clientX - drag.x) * k;
+    state.crop.oy = drag.oy + (e.clientY - drag.y) * k;
+    clampCrop();
+    drawCrop();
+  });
+  const end = () => { drag = null; };
+  cv.addEventListener('pointerup', end);
+  cv.addEventListener('pointercancel', end);
+  $('zoom').addEventListener('input', (e) => setZoom(parseFloat(e.target.value)));
+  $('crop-ok').addEventListener('click', finishCrop);
+  $('crop-cancel').addEventListener('click', () => {
+    state.crop = null;
+    $('cropper').hidden = true;
+  });
+})();
+
+// ---------- Lokasi & tambah SPBU ----------
+$('modular').addEventListener('input', () => { renderLists(); });
+$('modular').addEventListener('change', renderLists);
+$('titik').addEventListener('input', updateMaps);
+$('titik').addEventListener('change', updateMaps);
+
+$('btn-add').addEventListener('click', () => {
+  if (!$('modular').value.trim()) return setMsg('loc-msg', 'Isi Lokasi Modular dulu.', true);
+  $('add-box').hidden = !$('add-box').hidden;
+});
+
+$('btn-add-save').addEventListener('click', async () => {
+  const modular = $('modular').value.trim();
+  const titik = $('new-titik').value.trim();
+  if (!modular) return setMsg('loc-msg', 'Isi Lokasi Modular dulu.', true);
+  if (!titik) return setMsg('loc-msg', 'Isi nama titik / ID SPBU.', true);
+  try {
+    const res = await fetch('/api/spbu', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ modular, titik }),
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    await loadLocations(); // ambil ulang supaya entri orang lain ikut muncul
+    $('titik').value = titik;
+    $('new-titik').value = '';
+    $('add-box').hidden = true;
+    updateMaps();
+    setMsg('loc-msg', 'SPBU ditambahkan dan sudah dipilih.');
+  } catch (e) {
+    setMsg('loc-msg', 'Gagal menambah SPBU (' + e.message + ').', true);
+  }
+});
+
+// ---------- Kirim ----------
+$('btn-submit').addEventListener('click', () => {
+  const loc = findLocation();
+  const n = Object.keys(state.photos).length;
+  if (!loc) return setMsg('form-msg', 'Pilih Lokasi Modular dan Titik dari daftar, atau tambah SPBU baru.', true);
+  if (!n) return setMsg('form-msg', 'Pilih minimal satu foto.', true);
+  $('confirm-text').textContent = `Kirim ${n} foto untuk ${loc.titik} (${loc.modular})?`;
+  $('confirm').hidden = false;
+});
+
+$('confirm-no').addEventListener('click', () => { $('confirm').hidden = true; });
+
+$('confirm-yes').addEventListener('click', async () => {
+  const btn = $('confirm-yes');
+  const loc = findLocation();
+  const photos = {};
+  for (const s of SLOTS) {
+    if (state.photos[s.key]) photos[s.key] = state.photos[s.key].split(',')[1]; // hanya base64 JPEG
+  }
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/submit', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ modular: loc.modular, titik: loc.titik, uploader: state.uploader, photos }),
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    $('confirm').hidden = true;
+    $('done').hidden = false;
+  } catch (e) {
+    $('confirm').hidden = true;
+    setMsg('form-msg', 'Gagal mengirim, coba lagi (' + e.message + ').', true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$('done-again').addEventListener('click', () => {
+  state.photos = {};
+  renderCards();
+  $('done').hidden = true;
+  setMsg('form-msg', '');
+  scrollTo(0, 0);
+});
+
+$('done-exit').addEventListener('click', () => {
+  state.photos = {};
+  $('modular').value = '';
+  $('titik').value = '';
+  renderLists();
+  renderCards();
+  $('done').hidden = true;
+  setMsg('form-msg', '');
+});
+
+// ---------- Foto saya ----------
+function todayLocal() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+function showView(name) {
+  $('view-form').hidden = name !== 'form';
+  $('view-mine').hidden = name !== 'mine';
+  document.querySelectorAll('.nav').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
+  if (name === 'mine') {
+    if (!$('mine-date').value) $('mine-date').value = todayLocal();
+    loadMine();
+  }
+}
+
+document.querySelectorAll('.nav').forEach((b) => b.addEventListener('click', () => showView(b.dataset.view)));
+$('mine-date').addEventListener('change', loadMine);
+
+async function loadMine() {
+  const list = $('mine-list');
+  list.replaceChildren();
+  setMsg('mine-msg', 'Memuat…');
+  try {
+    const date = $('mine-date').value;
+    const res = await fetch(`/api/mine?uploader=${encodeURIComponent(state.uploader)}&date=${encodeURIComponent(date)}`);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const items = await res.json(); // array; tiap item: {id, timestamp, modular, titik, photos:{kategori: url}}
+    if (!items.length) return setMsg('mine-msg', 'Belum ada foto di tanggal ini.');
+    setMsg('mine-msg', '');
+    list.replaceChildren(...items.map(mineItem));
+  } catch (e) {
+    setMsg('mine-msg', 'Gagal memuat (' + e.message + ').', true);
+  }
+}
+
+function mineItem(it) {
+  const wrap = document.createElement('div');
+  wrap.className = 'mine-item';
+  wrap.append(
+    Object.assign(document.createElement('h3'), { textContent: it.titik || '-' }),
+    Object.assign(document.createElement('div'), { className: 'meta', textContent: `${it.modular || '-'} · ${it.created_at || it.timestamp || ''}` }),
+  );
+  const grid = document.createElement('div');
+  grid.className = 'mine-photos';
+  for (const s of SLOTS) {
+    const url = it.photos && it.photos[s.key];
+    if (!url) continue;
+    const cell = document.createElement('div');
+    cell.append(
+      Object.assign(document.createElement('img'), { src: url, alt: s.title, style: 'width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px' }),
+      s.title,
+    );
+    grid.append(cell);
+  }
+  wrap.append(grid);
+  return wrap;
+}
+
+// ---------- Mulai ----------
+renderCards();
+loadLocations().catch((e) => setMsg('loc-msg', 'Daftar lokasi gagal dimuat (' + e.message + '). Muat ulang halaman.', true));

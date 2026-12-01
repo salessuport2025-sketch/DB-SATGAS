@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Foto SATGAS</title>
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+  <section id="login" class="login hidden" aria-labelledby="loginTitle">
+    <form id="loginForm" class="card login-card">
+      <h1 id="loginTitle">Admin Foto SATGAS</h1>
+      <label for="pw">Password admin</label>
+      <input id="pw" type="password" autocomplete="current-password" required>
+      <button type="submit">Masuk</button>
+      <p id="loginError" class="error" role="alert"></p>
+    </form>
+  </section>
+
+  <main id="app" class="hidden">
+    <header class="topbar">
+      <strong>Admin Foto SATGAS</strong>
+      <button id="logout" type="button" class="ghost">Keluar</button>
+    </header>
+
+    <div class="toolbar">
+      <input id="search" type="search" placeholder="Cari lokasi modular atau titik" aria-label="Cari SPBU">
+      <label class="inline">Tampil
+        <select id="pageSize" aria-label="Jumlah baris per halaman"></select>
+        baris
+      </label>
+      <span id="summary" class="muted"></span>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="sticky c1">Lokasi Modular</th>
+            <th>Titik</th>
+            <th class="num">Submisi</th>
+            <th class="num">Pra Ops</th>
+            <th class="num">Modular</th>
+            <th class="num">Tenda Kemasan</th>
+            <th class="num">Tempat Istirahat</th>
+            <th class="num">Branding &amp; Signed</th>
+            <th class="num">Equipment Pendukung</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+
+    <nav class="pager" aria-label="Halaman">
+      <button id="prev" type="button" class="ghost">Sebelumnya</button>
+      <span id="pageInfo" class="muted"></span>
+      <button id="next" type="button" class="ghost">Berikutnya</button>
+    </nav>
+  </main>
+
+  <dialog id="gallery" aria-labelledby="galleryTitle">
+    <div class="dialog-head">
+      <h2 id="galleryTitle"></h2>
+      <button id="galleryClose" type="button" class="ghost" aria-label="Tutup">Tutup</button>
+    </div>
+    <div id="tabs" class="tabs" role="tablist"></div>
+    <p id="galleryMsg" class="error" role="alert"></p>
+    <div id="grid" class="grid"></div>
+  </dialog>
+
+  <dialog id="lightbox" aria-label="Pratinjau foto">
+    <button id="lbClose" type="button" class="ghost lb-close" aria-label="Tutup pratinjau">Tutup</button>
+    <img id="lbImg" alt="">
+  </dialog>
+
+  <script src="js/admin.js"></script>
+</body>
+</html>
