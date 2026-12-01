@@ -4,24 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Admin Foto SATGAS</title>
-  <link rel="stylesheet" href="css/admin.css">
+  <link rel="stylesheet" href="/admin/css/admin.css">
 </head>
 <body>
-  <section id="login" class="login hidden" aria-labelledby="loginTitle">
-    <form id="loginForm" class="card login-card">
-      <h1 id="loginTitle">Admin Foto SATGAS</h1>
-      <label for="pw">Password admin</label>
-      <input id="pw" type="password" autocomplete="current-password" required>
-      <button type="submit">Masuk</button>
-      <p id="loginError" class="error" role="alert"></p>
-    </form>
-  </section>
-
-  <main id="app" class="hidden">
+  <main id="app">
     <header class="topbar">
       <strong>Admin Foto SATGAS</strong>
       <button id="logout" type="button" class="ghost">Keluar</button>
     </header>
+    <p id="pageMsg" class="error" role="alert"></p>
 
     <div class="toolbar">
       <input id="search" type="search" placeholder="Cari lokasi modular atau titik" aria-label="Cari SPBU">
@@ -73,6 +64,6 @@
     <img id="lbImg" alt="">
   </dialog>
 
-  <script src="js/admin.js"></script>
+  <script src="/admin/js/admin.js"></script>
 </body>
 </html>

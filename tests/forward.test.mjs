@@ -1,11 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { callScript, requireAdmin, HttpError } from '../shared/forward.js';
-
-test('requireAdmin menolak kalau header kosong, dan meneruskan nilainya apa adanya', () => {
-  assert.throws(() => requireAdmin(new Request('https://x/api/admin/submissions')), (e) => e instanceof HttpError && e.status === 401);
-  assert.equal(requireAdmin(new Request('https://x', { headers: { 'X-Admin-Password': 'rahasia' } })), 'rahasia');
-});
+import { callScript, HttpError } from '../shared/forward.js';
 
 test('callScript meneruskan penolakan admin dari Apps Script sebagai 401', async () => {
   const realFetch = globalThis.fetch;
