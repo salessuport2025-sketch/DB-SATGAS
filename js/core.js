@@ -29,7 +29,7 @@ function toCoord(v, min, max) {
 }
 
 // Ubah respons /api/public/points jadi bentuk yang aman dipakai UI.
-// Titik tanpa koordinat valid dibuang; URL yang tidak aman dibuang.
+// Titik tanpa koordinat valid tetap ada dengan lat/lng null; URL yang tidak aman dibuang.
 export function normalizePoints(raw, base) {
   if (!Array.isArray(raw)) return [];
   const out = [];
@@ -37,7 +37,6 @@ export function normalizePoints(raw, base) {
     if (!p || typeof p !== "object") continue;
     const lat = toCoord(p.lat, -90, 90);
     const lng = toCoord(p.lng, -180, 180);
-    if (lat === null || lng === null) continue;
     const areas = {};
     for (const [key] of CATEGORIES) {
       const list = Array.isArray(p.areas?.[key]) ? p.areas[key] : [];

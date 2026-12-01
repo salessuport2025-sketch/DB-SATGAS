@@ -28,12 +28,14 @@ function popupFor(p) {
 }
 
 function render() {
-  for (const p of state.points) {
+  const plotted = state.points.filter((p) => p.lat !== null && p.lng !== null);
+  for (const p of plotted) {
     L.circleMarker([p.lat, p.lng], { radius: 8, color: "#fff", weight: 2, fillColor: "#0b4f8a", fillOpacity: 0.9 })
       .bindPopup(popupFor(p))
       .addTo(map);
   }
-  $("status").textContent = `${state.points.length} titik SPBU`;
+  const missing = state.points.length - plotted.length;
+  $("status").textContent = `${plotted.length} titik SPBU` + (missing ? ` (${missing} belum punya koordinat)` : "");
 }
 
 function openPanel(p) {
@@ -118,6 +120,7 @@ fetch(SRC, { headers: { Accept: "application/json" } })
   .then((raw) => {
     state.points = normalizePoints(raw, location.href);
     render();
-    if (state.points.length) map.fitBounds(state.points.map((p) => [p.lat, p.lng]), { padding: [30, 30], maxZoom: 12 });
+    const plotted = state.points.filter((p) => p.lat !== null && p.lng !== null);
+    if (plotted.length) map.fitBounds(plotted.map((p) => [p.lat, p.lng]), { padding: [30, 30], maxZoom: 12 });
   })
   .catch((err) => { $("status").textContent = `Gagal memuat data (${err.message}). Coba muat ulang.`; });
