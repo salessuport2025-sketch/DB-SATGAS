@@ -40,16 +40,18 @@ export function needText(v, name, max = 200) {
   return s;
 }
 
-// Admin dicek di sini (header X-Admin-Password) dan diteruskan lagi ke Apps Script untuk dicek ulang.
-export function requireAdmin(request, env) {
+// Password admin hanya dicek di Apps Script (checkAdmin_). Di sini cukup diteruskan apa adanya.
+export function requireAdmin(request) {
   const key = request.headers.get('X-Admin-Password') || '';
-  if (!env.ADMIN_PASSWORD || key !== env.ADMIN_PASSWORD) throw new HttpError(401, 'Admin tidak valid');
+  if (!key) throw new HttpError(401, 'Admin tidak valid');
   return key;
 }
 
+// URL publik Web app Apps Script. Bukan rahasia; env APPS_SCRIPT_URL tetap menang kalau diisi.
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwpfHkktFXYzRLnAcbIXnAy9b8iRmN6i-tyTGnoWncFgfElPZjzjGnoL0pcvTKDtaBbiw/exec';
+
 export async function callScript(env, action, payload = {}) {
-  if (!env.APPS_SCRIPT_URL) throw new HttpError(500, 'APPS_SCRIPT_URL belum diisi');
-  const res = await fetch(env.APPS_SCRIPT_URL, {
+  const res = await fetch(env.APPS_SCRIPT_URL || APPS_SCRIPT_URL, {
     method: 'POST',
     // text/plain menghindari preflight CORS; ini panggilan server ke server.
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
