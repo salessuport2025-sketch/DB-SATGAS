@@ -1,6 +1,6 @@
 import {
   CATEGORIES, normalizePoints, pageOf, completeness, searchPoints, sortPoints, pointLabel, findPoint,
-  spbuUrl, spbuFromSearch, findSpbu,
+  spbuUrl, spbuFromSearch, findSpbu, driveFullUrl,
 } from "./core.js";
 import { openUpload, closeUpload, isUploadOpen } from "./upload.js";
 import { openLogin, closeLogin, isLoginOpen, bindLoginForm } from "./login.js";
@@ -20,14 +20,13 @@ const state = {
   points: [], sorted: [], loaded: false, fitted: false,
   point: null,            // SPBU yang kartunya terbuka
   selected: null,         // SPBU yang disorot di peta dan rekap
-  cat: CATEGORIES[0][0], page: 1, lb: 0, list: [],
+  lb: 0, list: [],
   query: "", recapPage: 1, recapSize: 25,
 };
 
 const hasCoords = (p) => p.lat !== null && p.lng !== null;
 const count = (p, cat) => p.areas[cat].length;
 const totalPhotos = (p) => CATEGORIES.reduce((n, [key]) => n + count(p, key), 0);
-const categoryLabel = (key) => CATEGORIES.find(([k]) => k === key)[1];
 const keyOf = (p) => `${p.modular}|${p.titik}`;
 const isSame = (a, b) => !!a && !!b && keyOf(a) === keyOf(b);
 
@@ -117,13 +116,36 @@ function refreshHighlight() {
 }
 
 // ---------- KPI ----------
+const REDUCE_MOTION = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Angka naik halus dari nilai sebelumnya ke nilai baru.
+function countUp(node, to) {
+  const from = Number(node.dataset.v || 0);
+  node.dataset.v = String(to);
+  if (REDUCE_MOTION || from === to) { node.textContent = String(to); return; }
+  const t0 = performance.now();
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / 700);
+    node.textContent = String(Math.round(from + (to - from) * (1 - (1 - k) ** 3)));
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 function renderKpi() {
+  const total = state.points.length;
   const modular = new Set(state.points.map((p) => p.modular).filter(Boolean));
-  $("kpi-total").textContent = state.points.length;
+  const map = state.points.filter(hasCoords).length;
+  const full = state.points.filter((p) => completeness(p).level === "full").length;
+  const none = state.points.filter((p) => completeness(p).level === "none").length;
+  countUp($("kpi-total"), total);
   $("kpi-modular").textContent = `${modular.size} modular`;
-  $("kpi-map").textContent = state.points.filter(hasCoords).length;
-  $("kpi-full").textContent = state.points.filter((p) => completeness(p).level === "full").length;
-  $("kpi-none").textContent = state.points.filter((p) => completeness(p).level === "none").length;
+  countUp($("kpi-map"), map);
+  countUp($("kpi-full"), full);
+  countUp($("kpi-none"), none);
+  for (const [id, n] of [["kpi-bar-map", map], ["kpi-bar-full", full], ["kpi-bar-none", none]]) {
+    $(id).style.width = total ? `${Math.round((n / total) * 100)}%` : "0%";
+  }
 }
 
 // ---------- Pencarian SPBU (Lokasi Modular atau Titik Satgas) ----------
@@ -231,10 +253,24 @@ function showDetail(p) {
 }
 
 // ---------- Kartu SPBU ----------
+// Foto: thumbnail Drive dulu. Kalau gagal dimuat (file baru belum punya thumbnail), pakai file aslinya.
+function photoImg(url, alt) {
+  const img = el("img", { src: url, alt, loading: "lazy" });
+  img.addEventListener("error", () => {
+    const full = driveFullUrl(img.src);
+    if (full && img.src !== full) img.src = full;
+  });
+  return img;
+}
+
+function openLbList(urls, i) {
+  state.list = urls;
+  openLb(i);
+}
+
 function openPanel(p) {
   state.point = p;
-  state.cat = CATEGORIES.find(([key]) => count(p, key) > 0)?.[0] ?? CATEGORIES[0][0];
-  state.page = 1;
+  $("panel-back").hidden = !SPBU_REF;
   $("panel-sub").textContent = p.modular || "";
   $("panel-title").textContent = p.titik || "(tanpa nama)";
   const { filled, total } = completeness(p);
@@ -253,6 +289,7 @@ function openPanel(p) {
 // Panel untuk tautan satu SPBU yang tidak cocok dengan titik mana pun.
 function showMissing() {
   $("panel").hidden = false;
+  $("panel-back").hidden = false;
   $("panel-sub").textContent = "";
   $("panel-title").textContent = "SPBU tidak ditemukan";
   $("panel-meta").textContent = "Tautan ini tidak cocok dengan titik mana pun. Kembali ke daftar untuk memilih SPBU.";
@@ -263,10 +300,7 @@ function showMissing() {
   $("cat-rows").replaceChildren();
   $("grid-title").textContent = "";
   $("count").textContent = "";
-  $("grid").replaceChildren();
-  $("pageinfo").textContent = "";
-  $("prev").disabled = true;
-  $("next").disabled = true;
+  $("strip").replaceChildren();
 }
 
 function closePanel() {
@@ -283,66 +317,73 @@ function backFromPanel() {
   else closePanel();
 }
 
-function selectCat(key) {
-  state.cat = key;
-  state.page = 1;
-  renderPanel();
-}
-
-// Tabel 6 kategori. Kategori kosong menulis "Belum ada dokumentasi". Baris yang dipilih menampilkan fotonya.
+// Tabel 6 kategori. Kategori kosong menulis "Belum ada dokumentasi". Klik baris membuka daftar fotonya.
 function renderCatTable() {
   const p = state.point;
   $("cat-rows").replaceChildren(...CATEGORIES.map(([key, label]) => {
     const n = count(p, key);
-    const active = key === state.cat;
-    const btn = el("button", { type: "button", className: "cat-btn", textContent: label, "aria-pressed": String(active) });
-    const tr = el("tr", { className: active ? "is-active" : "" },
+    const btn = el("button", { type: "button", className: "cat-btn", textContent: label });
+    const tr = el("tr", {},
       el("td", {}, btn),
       el("td", { className: "num" }, n
         ? el("span", { textContent: `${n} foto` })
         : el("span", { className: "cat-empty", textContent: "Belum ada dokumentasi" })));
-    tr.addEventListener("click", () => selectCat(key));
+    tr.addEventListener("click", () => openCatModal(key));
     return tr;
   }));
 }
 
+// Semua foto yang sudah diupload, urut kategori. Tiap foto diberi nama kategorinya.
 function renderPanel() {
   const p = state.point;
   if (!p) return;
   $("panel-info").replaceChildren(infoLines(p));
   renderCatTable();
 
-  const urls = p.areas[state.cat];
-  const { items, page, pages } = pageOf(urls, state.page);
-  state.page = page;
-  state.list = items.map((f) => f.url);
-  $("grid-title").textContent = categoryLabel(state.cat);
-  $("count").textContent = `${urls.length} foto`;
-
-  const grid = $("grid");
-  grid.replaceChildren();
-  if (!urls.length) {
-    // Kalau SPBU sama sekali belum punya foto, tulis itu. Kalau hanya kategori ini yang kosong, tulis kategorinya.
-    const text = totalPhotos(p) ? "Kategori ini belum ada dokumentasi." : "SPBU belum ada dokumentasi";
-    grid.append(el("p", { className: "empty", textContent: text }));
-  }
-  const label = categoryLabel(state.cat);
-  items.forEach((f, i) => {
-    const img = el("img", { src: f.url, alt: `${label} ${i + 1}`, loading: "lazy" });
-    // Hijau = sudah diterima, oranye = menunggu. Teks di pojok supaya tidak hanya warna.
-    const tag = el("span", { className: "thumb-tag", textContent: f.diterima ? "Diterima" : "Menunggu" });
+  const all = CATEGORIES.flatMap(([key, label]) => p.areas[key].map((f) => ({ url: f.url, label })));
+  const urls = all.map((f) => f.url);
+  $("count").textContent = `${all.length} foto`;
+  const strip = $("strip");
+  strip.replaceChildren();
+  if (!all.length) strip.append(el("p", { className: "empty", textContent: "SPBU belum ada dokumentasi" }));
+  all.forEach((f, i) => {
     const btn = el("button", {
       type: "button",
-      className: `thumb ${f.diterima ? "is-diterima" : "is-menunggu"}`,
-      "aria-label": `Perbesar foto ${i + 1}, ${f.diterima ? "sudah diterima" : "menunggu"}`,
-    }, img, tag);
-    btn.addEventListener("click", () => openLb(i));
-    grid.append(btn);
+      className: "strip-item",
+      role: "listitem",
+      "aria-label": `${f.label}, foto ${i + 1}. Perbesar`,
+    }, photoImg(f.url, `${f.label} ${i + 1}`), el("span", { className: "strip-cap", textContent: f.label }));
+    btn.addEventListener("click", () => openLbList(urls, i));
+    strip.append(btn);
   });
+}
 
-  $("pageinfo").textContent = `Hal ${page} / ${pages}`;
-  $("prev").disabled = page <= 1;
-  $("next").disabled = page >= pages;
+// Pop-up biru di tengah: semua foto satu kategori.
+function openCatModal(key) {
+  const p = state.point;
+  const label = CATEGORIES.find(([k]) => k === key)[1];
+  const urls = p.areas[key].map((f) => f.url);
+  $("catmodal-sub").textContent = [p.modular, p.titik].filter(Boolean).join(" · ");
+  $("catmodal-title").textContent = `${label} (${urls.length} foto)`;
+  const grid = $("catmodal-grid");
+  if (!urls.length) {
+    grid.replaceChildren(el("p", { className: "catmodal-empty", textContent: "Kategori ini belum ada dokumentasi." }));
+  } else {
+    grid.replaceChildren(...urls.map((url, i) => {
+      const btn = el("button", { type: "button", className: "catmodal-item", "aria-label": `Perbesar foto ${label} ${i + 1}` },
+        photoImg(url, `${label} ${i + 1}`));
+      btn.addEventListener("click", () => openLbList(urls, i));
+      return btn;
+    }));
+  }
+  $("catmodal").hidden = false;
+  document.body.classList.add("modal-open");
+  $("catmodal-close").focus();
+}
+
+function closeCatModal() {
+  $("catmodal").hidden = true;
+  document.body.classList.remove("modal-open");
 }
 
 // ---------- Lightbox ----------
@@ -413,9 +454,9 @@ $("tsize").addEventListener("change", (e) => { state.recapSize = Number(e.target
 $("tprev").addEventListener("click", () => { state.recapPage--; renderRecap(); });
 $("tnext").addEventListener("click", () => { state.recapPage++; renderRecap(); });
 
-$("prev").addEventListener("click", () => { state.page--; renderPanel(); });
-$("next").addEventListener("click", () => { state.page++; renderPanel(); });
 $("close").addEventListener("click", closePanel);
+$("catmodal-close").addEventListener("click", closeCatModal);
+$("catmodal").addEventListener("click", (e) => { if (e.target === $("catmodal")) closeCatModal(); });
 $("panel-back").addEventListener("click", backFromPanel);
 
 $("lb-close").addEventListener("click", closeLb);
@@ -444,6 +485,8 @@ document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") closeLogin();
   } else if (isUploadOpen()) {
     if (e.key === "Escape") closeUpload();
+  } else if (!$("catmodal").hidden) {
+    if (e.key === "Escape") closeCatModal();
   } else if (!$("panel").hidden && e.key === "Escape" && !SPBU_REF) {
     closePanel();
   }

@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import core from '../js/admin.js';
 
 const items = [
-  { id: 'a', modular: 'Modular B', titik: '2', kategori: 'Pra Ops', status: 'diterima', created_at: '2026-11-01T10:00:00' },
-  { id: 'b', modular: 'Modular B', titik: '2', kategori: 'Pra Ops', status: '', created_at: '2026-11-02T10:00:00' },
+  { id: 'a', modular: 'Modular B', titik: '2', kategori: 'Pra Ops (Terra, Commisioning)', status: 'diterima', created_at: '2026-11-01T10:00:00' },
+  { id: 'b', modular: 'Modular B', titik: '2', kategori: 'Pra Ops (Terra, Commisioning)', status: '', created_at: '2026-11-02T10:00:00' },
   { id: 'c', modular: 'Modular A', titik: '1', kategori: 'Modular', status: 'diterima', created_at: '2026-11-03T10:00:00' },
   { id: 'd', modular: 'Modular A', titik: '1', kategori: 'Kategori Asing', status: 'diterima', created_at: '2026-11-04T10:00:00' },
 ];
@@ -16,9 +16,9 @@ test('groupRows menghitung submisi dan foto Diterima per kategori, urut modular 
   assert.equal(rows[0].modular, 'Modular A');
   assert.equal(rows[0].submisi, 2);
   assert.equal(rows[0].diterima['Modular'], 1);
-  assert.equal(rows[0].diterima['Pra Ops'], 0);
+  assert.equal(rows[0].diterima['Pra Ops (Terra, Commisioning)'], 0);
   assert.equal(rows[1].submisi, 2);
-  assert.equal(rows[1].diterima['Pra Ops'], 1);
+  assert.equal(rows[1].diterima['Pra Ops (Terra, Commisioning)'], 1);
 });
 
 test('groupRows tidak crash untuk kategori yang tidak dikenal', () => {
@@ -60,8 +60,8 @@ test('normalize menerima array atau { items } dan mengubah kunci kategori ke lab
   assert.deepEqual(core.normalize({ items: [2] }), [2]);
   assert.deepEqual(core.normalize({ error: 'x' }), []);
   const [a, b] = core.normalize([{ kategori: 'pra_ops' }, { kategori: 'Tenda Kemasan' }]);
-  assert.equal(a.kategori, 'Pra Ops');
+  assert.equal(a.kategori, 'Pra Ops (Terra, Commisioning)');
   assert.equal(b.kategori, 'Tenda Kemasan');
   const rows = core.groupRows(core.normalize([{ modular: 'M', titik: 'T', kategori: 'istirahat', status: 'diterima' }]));
-  assert.equal(rows[0].diterima['Tempat Istirahat'], 1);
+  assert.equal(rows[0].diterima['Tempat Istirahat (Tenda/Kontainer/Kontrakan)'], 1);
 });

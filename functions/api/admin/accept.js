@@ -5,8 +5,7 @@ export const onRequestPost = ({ request, env }) => handle(async () => {
   const token = requireToken(request);
   const b = await readBody(request);
   const status = b.status == null ? '' : String(b.status);
-  // Hanya satu arah: foto ditandai Diterima. Tidak ada cabut.
-  if (status !== 'diterima') throw new HttpError(400, 'status harus "diterima"');
+  if (status !== 'diterima' && status !== 'ditolak') throw new HttpError(400, 'status harus "diterima" atau "ditolak"');
   return json(await callScript(env, 'adminAccept', {
     token,
     id: needText(b.id, 'id', 64),

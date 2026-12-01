@@ -1,11 +1,11 @@
 // Fungsi murni (tanpa DOM) supaya bisa dites di Node.
 
 export const CATEGORIES = [
-  ["pra_ops", "Pra Ops"],
+  ["pra_ops", "Pra Ops (Terra, Commisioning)"],
   ["modular", "Modular"],
   ["tenda", "Tenda Kemasan"],
-  ["istirahat", "Tempat Istirahat"],
-  ["branding", "Branding & Signed"],
+  ["istirahat", "Tempat Istirahat (Tenda/Kontainer/Kontrakan)"],
+  ["branding", "Branding & Signed (Totem, Sign Jarak, Spanduk Roll Banner)"],
   ["equipment", "Equipment Pendukung"],
 ];
 
@@ -148,4 +148,11 @@ export function findPoint(points, query) {
   if (byTitik) return byTitik;
   const hits = searchPoints(points, q);
   return hits.find((p) => (p.titik || "").toLowerCase().startsWith(q)) ?? hits[0] ?? null;
+}
+
+// Thumbnail Drive bisa kosong untuk file yang baru diunggah. Cadangannya: file asli lewat uc?export=view.
+// Bukan thumbnail Drive, kembali string kosong.
+export function driveFullUrl(url) {
+  const m = /drive\.google\.com\/thumbnail\?id=([\w-]+)/.exec(String(url || ""));
+  return m ? `https://drive.google.com/uc?export=view&id=${m[1]}` : "";
 }

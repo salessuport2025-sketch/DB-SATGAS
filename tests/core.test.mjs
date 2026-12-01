@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizePoints, safeUrl, pageOf, completeness, hasPhotosIn, sortPoints, searchPoints, spbuUrl, spbuFromSearch, findSpbu, pointLabel, findPoint, CATEGORIES } from "../js/core.js";
+import { normalizePoints, safeUrl, pageOf, completeness, hasPhotosIn, sortPoints, searchPoints, spbuUrl, spbuFromSearch, findSpbu, pointLabel, findPoint, CATEGORIES, driveFullUrl } from "../js/core.js";
 
 test("safeUrl hanya menerima http dan https", () => {
   assert.equal(safeUrl("https://a.id/x.jpg"), "https://a.id/x.jpg");
@@ -121,4 +121,10 @@ test("findPoint: label persis dulu, lalu cocok sebagian di Lokasi Modular atau T
   assert.equal(findPoint(list, "tidak ada"), null);
   const two = sortPoints([pt("Aceh 1", "KM 29 B"), pt("Aceh 1", "KM 2 B")]);
   assert.equal(findPoint(two, "KM 2 B").titik, "KM 2 B", "titik persis menang atas sebagian");
+});
+
+test("driveFullUrl mengubah thumbnail Drive jadi file asli, selain itu kosong", () => {
+  assert.equal(driveFullUrl("https://drive.google.com/thumbnail?id=abc_1-2&sz=w1000"), "https://drive.google.com/uc?export=view&id=abc_1-2");
+  assert.equal(driveFullUrl("https://x.id/a.jpg"), "");
+  assert.equal(driveFullUrl(null), "");
 });
