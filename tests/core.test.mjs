@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizePoints, safeUrl, pageOf, completeness, hasPhotosIn, sortPoints, searchPoints, uploadUrl, CATEGORIES } from "../js/core.js";
+import { normalizePoints, safeUrl, pageOf, completeness, hasPhotosIn, sortPoints, searchPoints, uploadUrl, pointLabel, findPoint, CATEGORIES } from "../js/core.js";
 
 test("safeUrl hanya menerima http dan https", () => {
   assert.equal(safeUrl("https://a.id/x.jpg"), "https://a.id/x.jpg");
@@ -78,4 +78,16 @@ test("uploadUrl mengunci lokasi hanya kalau modular dan titik ada", () => {
   assert.equal(uploadUrl(null), "/form/?embed=1");
   assert.equal(uploadUrl({ modular: "Sumut 1", titik: "KM 41" }), "/form/?embed=1&modular=Sumut+1&titik=KM+41");
   assert.equal(uploadUrl({ modular: "Sumut 1" }), "/form/?embed=1");
+});
+
+test("findPoint: label persis dulu, lalu cocok sebagian di Lokasi Modular atau Titik", () => {
+  const list = sortPoints([pt("Sumut 1", "KM 10 A"), pt("Riau 1", "KM 82 B"), pt("Sumut 2", "KM 41 B")]);
+  assert.equal(pointLabel(list[1]), "KM 10 A · Sumut 1");
+  assert.equal(findPoint(list, "KM 10 A · Sumut 1").titik, "KM 10 A");
+  assert.equal(findPoint(list, "sumut 2").titik, "KM 41 B");
+  assert.equal(findPoint(list, "km 82").modular, "Riau 1");
+  assert.equal(findPoint(list, "  "), null);
+  assert.equal(findPoint(list, "tidak ada"), null);
+  const two = sortPoints([pt("Aceh 1", "KM 29 B"), pt("Aceh 1", "KM 2 B")]);
+  assert.equal(findPoint(two, "KM 2 B").titik, "KM 2 B", "titik persis menang atas sebagian");
 });

@@ -57,8 +57,6 @@ h1, h2, h3 { margin: 0; }
 }
 .btn-primary { background: var(--blue); color: #fff; }
 .btn-primary:hover { background: var(--blue-ink); }
-.btn-ghost { background: var(--surface); color: var(--blue); border-color: var(--blue); }
-.btn-ghost:hover { background: var(--blue-soft); }
 .btn-sm { min-height: 36px; padding: 6px 12px; font-size: 13px; }
 .icon-btn {
   width: 40px; height: 40px; flex-shrink: 0; border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
@@ -166,11 +164,22 @@ td.empty { text-align: center; color: var(--ink-muted); padding: 24px 12px; curs
 .eyebrow { font-size: 12px; color: var(--ink-muted); }
 .panel-meta { margin-top: 2px; }
 .maps-link { display: inline-block; margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--blue); }
-.note {
-  margin: 14px 0 0; padding: 10px 12px; border-radius: var(--radius-sm);
-  background: var(--red-soft); color: var(--red-ink); font-size: 14px; font-weight: 600;
-}
-.select { width: 100%; margin: 14px 0 6px; }
+/* Kotak pencarian SPBU di atas peta */
+.finder { display: grid; gap: 12px; align-items: start; }
+@media (min-width: 900px) { .finder { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: center; } }
+.finder input[type="search"] { display: block; width: 100%; min-width: 0; min-height: 44px; font-size: 15px; }
+.finder-msg { min-height: 1.4em; margin-top: 6px; font-size: 13px; color: var(--red-ink); }
+
+/* Tabel 6 kategori di kartu SPBU */
+.cat-scroll { margin-top: 14px; }
+.cat-table th, .cat-table td { white-space: normal; }
+.cat-btn { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.cat-btn:hover { text-decoration: underline; }
+.cat-table tr.is-active { background: var(--blue-soft); }
+.cat-table tr.is-active td:first-child { box-shadow: inset 3px 0 0 var(--blue); }
+.cat-empty { color: var(--red-ink); font-weight: 600; }
+.grid-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 16px; }
+.grid-title { font-size: 15px; }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
 .grid .thumb {
   padding: 0; aspect-ratio: 4 / 3; overflow: hidden; cursor: zoom-in;
