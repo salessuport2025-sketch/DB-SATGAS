@@ -113,11 +113,12 @@ function submit_(p) {
 
   var id = Utilities.getUuid();
   var sh = responseSheet_();
-  // Apostrof di depan supaya Sheets menyimpan teks, bukan Date.
-  sh.appendRow(["'" + Utilities.formatDate(now, TZ, 'yyyy-MM-dd HH:mm:ss'), modular, titik]
-    .concat(links)
-    .concat([uploader, id])
-    .concat(CATEGORIES.map(function () { return ''; })));
+  var width = Math.max(sh.getLastColumn(), RESPONSE_HEADER.length);
+  // Apostrof di depan supaya Sheets menyimpan teks, bukan Date. Kolom diisi lewat nama header.
+  var row = rowFor_(layoutOf_(sh), width, {
+    timestamp: "'" + Utilities.formatDate(now, TZ, 'yyyy-MM-dd HH:mm:ss'), modular: modular, titik: titik,
+    uploader: uploader, id: id, links: links });
+  sh.getRange(sh.getLastRow() + 1, 1, 1, width).setValues([row]);
   return { id: id };
 }
 
@@ -178,8 +179,11 @@ function adminAccept_(p) {
   var row = readResponses_().filter(function (o) { return o.id === str_(p.id); })[0];
   if (!row) throw httpError_(404, 'id tidak ditemukan');
   if (!row.links[kategori]) throw httpError_(400, 'tidak ada foto ' + kategori + ' untuk id ini');
-  // Kolom status dimulai dari kolom L (12) untuk pra_ops, lalu berurutan.
-  responseSheet_().getRange(row.row, 12 + CATEGORIES.indexOf(kategori)).setValue(status);
+  // Kolom status dicari lewat nama header ("Status Pra Ops", dst.), bukan posisi.
+  var sh = responseSheet_();
+  var col = layoutOf_(sh).status[CATEGORIES.indexOf(kategori)];
+  if (col < 0) throw httpError_(500, 'kolom status ' + kategori + ' tidak ada di sheet response');
+  sh.getRange(row.row, col + 1).setValue(status);
   return { ok: true };
 }
 
@@ -235,42 +239,90 @@ function responseSheet_() {
   return sh;
 }
 
+// Kolom sheet response dibaca dan ditulis lewat NAMA header (tidak peka huruf besar dan spasi).
+// Format resmi = RESPONSE_HEADER. Sheet format lama (sebelum #13: A id, B timestamp, C modular,
+// D titik, E uploader, F-K foto, L-Q status) tetap dibaca lewat posisi, dan tidak ditulis ulang.
+function normHead_(v) {
+  return str_(v).replace(/\s+/g, ' ').toLowerCase();
+}
+
+function legacyLayout_() {
+  return { named: false, id: 0, timestamp: 1, modular: 2, titik: 3, uploader: 4,
+    photo: [5, 6, 7, 8, 9, 10], status: [11, 12, 13, 14, 15, 16], missing: [] };
+}
+
+// Peta kolom (indeks mulai 0) dari baris header. Nama yang tidak ada bernilai -1 dan masuk missing.
+function layoutFrom_(header) {
+  var names = header.map(normHead_);
+  var at = function (name) { return names.indexOf(normHead_(name)); };
+  if (at('Titik Satgas') < 0 || at('Lokasi Modular Satgas') < 0) return legacyLayout_();
+  return {
+    named: true,
+    timestamp: at('Timestamp'), modular: at('Lokasi Modular Satgas'), titik: at('Titik Satgas'),
+    uploader: at('Uploader'), id: at('ID'),
+    photo: CATEGORIES.map(function (c, i) { return at('Foto ' + (i + 1) + ' - ' + CATEGORY_LABELS[c]); }),
+    status: CATEGORIES.map(function (c) { return at('Status ' + CATEGORY_LABELS[c]); }),
+    missing: RESPONSE_HEADER.filter(function (name) { return at(name) < 0; })
+  };
+}
+
+function layoutOf_(sh) {
+  var width = Math.max(sh.getLastColumn(), RESPONSE_HEADER.length);
+  return layoutFrom_(sh.getRange(1, 1, 1, width).getValues()[0]);
+}
+
+// Susun satu baris sesuai peta kolom. Kolom yang tidak ada dibiarkan kosong. v.links urut sesuai CATEGORIES.
+function rowFor_(lay, width, v) {
+  var row = [];
+  for (var i = 0; i < width; i++) row.push('');
+  var put = function (idx, val) { if (idx >= 0) row[idx] = val; };
+  put(lay.timestamp, v.timestamp);
+  put(lay.modular, v.modular);
+  put(lay.titik, v.titik);
+  put(lay.uploader, v.uploader);
+  put(lay.id, v.id);
+  CATEGORIES.forEach(function (c, j) { put(lay.photo[j], v.links[j] || ''); });
+  return row;
+}
+
+// Format resmi: kolom header yang belum ada ditambahkan di kanan. Sel yang sudah ada tidak diubah
+// dan tidak ada baris yang digeser. Sheet format lama tidak disentuh.
 function ensureResponseLayout_(sh) {
-  var width = RESPONSE_HEADER.length;
   if (sh.getLastRow() === 0) { sh.appendRow(RESPONSE_HEADER); return; }
-  if (str_(sh.getRange(1, 1).getValue()) === RESPONSE_HEADER[0]) return;
+  var lay0 = layoutOf_(sh);
+  if (!lay0.named || !lay0.missing.length) return;
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    if (str_(sh.getRange(1, 1).getValue()) === RESPONSE_HEADER[0]) return; // sudah dipindah proses lain
-    var n = sh.getLastRow();
-    if (n > 1) {
-      var rows = sh.getRange(2, 1, n - 1, width).getValues().map(function (r) {
-        // Lama: A id, B timestamp, C modular, D titik, E uploader, F-K link, L-Q status.
-        var ts = r[1] instanceof Date ? tsText_(r[1]) : str_(r[1]);
-        return [ts ? "'" + ts : '', str_(r[2]), str_(r[3])]
-          .concat(r.slice(5, 11).map(str_))
-          .concat([str_(r[4]), str_(r[0])])
-          .concat(r.slice(11, 17).map(str_));
-      });
-      sh.getRange(2, 1, n - 1, width).setValues(rows);
-    }
-    sh.getRange(1, 1, 1, width).setValues([RESPONSE_HEADER]);
+    var lay = layoutOf_(sh);
+    if (!lay.named || !lay.missing.length) return; // sudah diperbaiki proses lain
+    var last = sh.getLastColumn();
+    sh.getRange(1, last + 1, 1, lay.missing.length).setValues([lay.missing]);
   } finally {
     lock.releaseLock();
   }
+}
+
+// CacheService menolak kunci lebih dari 250 karakter, sedangkan link Maps bisa lebih panjang.
+// Kunci dipendekkan dengan SHA-256 (hex), jadi panjangnya selalu tetap.
+function cacheKey_(prefix, s) {
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8);
+  return prefix + bytes.map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
 }
 
 function readResponses_() {
   var sh = responseSheet_();
   var n = sh.getLastRow();
   if (n < 2) return [];
-  return sh.getRange(2, 1, n - 1, RESPONSE_HEADER.length).getValues().map(function (r, i) {
-    var o = { row: i + 2, timestamp: tsText_(r[0]), modular: str_(r[1]), titik: str_(r[2]),
-      uploader: str_(r[9]), id: str_(r[10]), links: {}, status: {} };
+  var width = Math.max(sh.getLastColumn(), RESPONSE_HEADER.length);
+  var lay = layoutOf_(sh);
+  return sh.getRange(2, 1, n - 1, width).getValues().map(function (r, i) {
+    var at = function (idx) { return idx >= 0 && idx < r.length ? r[idx] : ''; };
+    var o = { row: i + 2, timestamp: tsText_(at(lay.timestamp)), modular: str_(at(lay.modular)), titik: str_(at(lay.titik)),
+      uploader: str_(at(lay.uploader)), id: str_(at(lay.id)), links: {}, status: {} };
     CATEGORIES.forEach(function (c, j) {
-      o.links[c] = str_(r[3 + j]);
-      o.status[c] = str_(r[11 + j]);
+      o.links[c] = str_(at(lay.photo[j]));
+      o.status[c] = str_(at(lay.status[j]));
     });
     return o;
   }).filter(function (o) { return o.id; });
@@ -318,14 +370,14 @@ function fillCoords_(locs, budgetMs, force) {
     if (!link || seenLinks[link]) return;
     seenLinks[link] = true;
     if (known[link]) return;
-    if (!force && cache.get('miss:' + link)) { pending.push(link); return; }
+    if (!force && cache.get(cacheKey_('miss:', link))) { pending.push(link); return; }
     if (Date.now() - start > budgetMs) { pending.push(link); return; }
     var c = resolveMaps_(link);
     if (c) {
       known[link] = c;
       fresh.push([link, c.lat, c.lng]);
     } else {
-      cache.put('miss:' + link, '1', 3600);
+      cache.put(cacheKey_('miss:', link), '1', 3600);
       pending.push(link);
     }
   });
@@ -350,7 +402,7 @@ function resolveMaps_(url) {
   var s = str_(url);
   if (!s) return null;
   var cache = CacheService.getScriptCache();
-  var hit = cache.get('maps2:' + s);
+  var hit = cache.get(cacheKey_('maps2:', s));
   if (hit) return JSON.parse(hit);
   var found = null;
   try {
@@ -360,7 +412,7 @@ function resolveMaps_(url) {
     return null;
   }
   if (!found) Logger.log('resolveMaps_ tidak menemukan koordinat untuk ' + s);
-  if (found) cache.put('maps2:' + s, JSON.stringify(found), 21600);
+  if (found) cache.put(cacheKey_('maps2:', s), JSON.stringify(found), 21600);
   return found;
 }
 
