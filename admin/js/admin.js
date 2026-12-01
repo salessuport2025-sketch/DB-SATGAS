@@ -4,7 +4,6 @@
 
   var CATEGORIES = ['Pra Ops', 'Modular', 'Tenda Kemasan', 'Tempat Istirahat', 'Branding & Signed', 'Equipment Pendukung'];
   var PAGE_SIZES = [25, 50, 100];
-  var PW_KEY = 'satgasAdminPw';
 
   // Backend mengirim kunci (pra_ops, dst.). Diubah ke label agar cocok dengan CATEGORIES.
   var KEY_TO_LABEL = {
@@ -83,10 +82,11 @@
     }
   }
 
-  function request(url, init, pw) {
-    var headers = { 'Content-Type': 'application/json', 'X-Admin-Password': pw };
+  // Login memakai cookie sesi (lihat /login). Kalau 401, sesi sudah habis.
+  function request(url, init) {
+    var headers = { 'Content-Type': 'application/json' };
     return fetch(url, Object.assign({}, init, { headers: headers })).then(function (res) {
-      if (res.status === 401) throw new Error('Password salah');
+      if (res.status === 401) { var e = new Error('Sesi habis'); e.status = 401; throw e; }
       if (!res.ok) throw new Error('Server menolak permintaan (' + res.status + ')');
       return res.json().catch(function () { return {}; });
     });
@@ -113,11 +113,11 @@
       };
     }
     return {
-      list: function (pw) {
-        return request('/api/admin/submissions', { method: 'GET' }, pw).then(normalize);
+      list: function () {
+        return request('/api/admin/submissions', { method: 'GET' }).then(normalize);
       },
-      accept: function (body, pw) {
-        return request('/api/admin/accept', { method: 'POST', body: JSON.stringify(body) }, pw);
+      accept: function (body) {
+        return request('/api/admin/accept', { method: 'POST', body: JSON.stringify(body) });
       }
     };
   }
@@ -141,7 +141,7 @@
     var $ = function (id) { return document.getElementById(id); };
     var params = new URLSearchParams(root.location ? root.location.search : '');
     var client = c.createClient({ mock: params.get('mock') === '1' });
-    var state = { items: [], busy: {}, q: '', page: 1, size: 25, openKey: null, tab: c.CATEGORIES[0], pw: '' };
+    var state = { items: [], busy: {}, q: '', page: 1, size: 25, openKey: null, tab: c.CATEGORIES[0] };
 
     function el(tag, attrs, kids) {
       var n = document.createElement(tag);
@@ -260,7 +260,7 @@
       state.busy[it.id] = true;
       setGalleryMsg('');
       refresh();
-      client.accept({ id: it.id, kategori: it.kategori, status: next }, state.pw)
+      client.accept({ id: it.id, kategori: it.kategori, status: next })
         .catch(function (err) {
           it.status = prev;
           setGalleryMsg('Gagal menyimpan: ' + err.message);
@@ -271,49 +271,17 @@
         });
     }
 
-    function showApp() {
-      $('login').classList.add('hidden');
-      $('app').classList.remove('hidden');
-    }
+    function showError(msg) { $('pageMsg').textContent = msg || ''; }
 
-    function showLogin(msg) {
-      $('app').classList.add('hidden');
-      $('login').classList.remove('hidden');
-      $('loginError').textContent = msg || '';
-    }
-
-    function load(pw) {
-      state.pw = pw;
-      return client.list(pw).then(function (items) {
+    function load() {
+      return client.list().then(function (items) {
         state.items = items;
-        showApp();
         refresh();
       });
     }
 
-    function storage(action, value) {
-      try {
-        if (action === 'set') sessionStorage.setItem(PW_KEY, value);
-        else if (action === 'get') return sessionStorage.getItem(PW_KEY);
-        else sessionStorage.removeItem(PW_KEY);
-      } catch (e) { /* sessionStorage diblokir: admin cukup login ulang */ }
-      return null;
-    }
-
-    $('loginForm').addEventListener('submit', function (e) {
-      e.preventDefault();
-      var pw = $('pw').value.trim();
-      if (!pw) return;
-      load(pw).then(function () {
-        storage('set', pw);
-      }).catch(function (err) {
-        showLogin(err.message);
-      });
-    });
-
     $('logout').addEventListener('click', function () {
-      storage('remove');
-      location.reload();
+      fetch('/api/auth/logout', { method: 'POST' }).finally(function () { location.replace('/login'); });
     });
 
     $('search').addEventListener('input', function (e) {
@@ -334,14 +302,9 @@
     $('galleryClose').addEventListener('click', function () { $('gallery').close(); });
     $('lbClose').addEventListener('click', function () { $('lightbox').close(); });
 
-    var saved = storage('get');
-    if (saved) {
-      load(saved).catch(function () {
-        storage('remove');
-        showLogin('Sesi habis, masukkan password lagi.');
-      });
-    } else {
-      showLogin();
-    }
+    load().catch(function (err) {
+      if (err.status === 401) location.replace('/login');
+      else showError('Gagal memuat data: ' + err.message);
+    });
   }
 })(typeof window !== 'undefined' ? window : globalThis);

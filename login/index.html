@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Login Admin Foto SATGAS</title>
+  <link rel="stylesheet" href="/admin/css/admin.css">
+</head>
+<body>
+  <section class="login" aria-labelledby="loginTitle">
+    <form id="loginForm" class="card login-card">
+      <h1 id="loginTitle">Login Admin Foto SATGAS</h1>
+      <p class="muted">Pakai akun Petrol Patrol. Hanya Master dan Pusat HO.</p>
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label for="pw">Password</label>
+      <input id="pw" type="password" autocomplete="current-password" required>
+      <button type="submit" id="submit">Masuk</button>
+      <p id="loginError" class="error" role="alert"></p>
+    </form>
+  </section>
+
+  <script type="module">
+    const $ = (id) => document.getElementById(id);
+    // Sudah login? Langsung ke admin.
+    fetch('/api/auth/session').then((r) => { if (r.ok) location.replace('/admin/'); }).catch(() => {});
+
+    $('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('loginError').textContent = '';
+      $('submit').disabled = true;
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: $('email').value.trim(), password: $('pw').value }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Login gagal.');
+        location.replace('/admin/');
+      } catch (err) {
+        $('loginError').textContent = err.message;
+        $('pw').value = '';
+        $('submit').disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
