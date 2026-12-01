@@ -1,5 +1,5 @@
 import {
-  CATEGORIES, normalizePoints, pageOf, completeness, hasPhotosIn, searchPoints, sortPoints,
+  CATEGORIES, normalizePoints, pageOf, completeness, searchPoints, sortPoints, pointLabel, findPoint,
 } from "./core.js";
 import { openUpload, closeUpload, isUploadOpen } from "./upload.js";
 
@@ -12,7 +12,7 @@ const R_NORMAL = 8, R_HOVER = 11, R_SELECTED = 9;
 
 const state = {
   points: [], sorted: [], loaded: false, fitted: false,
-  point: null,            // titik yang panelnya terbuka
+  point: null,            // titik yang kartunya terbuka
   selected: null,         // titik yang disorot di peta dan tabel
   cat: CATEGORIES[0][0], page: 1, lb: 0, list: [],
   query: "", tablePage: 1, tableSize: 25,
@@ -21,6 +21,7 @@ const state = {
 const hasCoords = (p) => p.lat !== null && p.lng !== null;
 const count = (p, cat) => p.areas[cat].length;
 const totalPhotos = (p) => CATEGORIES.reduce((n, [key]) => n + count(p, key), 0);
+const categoryLabel = (key) => CATEGORIES.find(([k]) => k === key)[1];
 const keyOf = (p) => `${p.modular}|${p.titik}`;
 const isSame = (a, b) => !!a && !!b && keyOf(a) === keyOf(b);
 
@@ -93,6 +94,35 @@ function renderKpi() {
   $("kpi-none").textContent = state.points.filter((p) => completeness(p).level === "none").length;
 }
 
+// ---------- Pencarian SPBU (Lokasi Modular atau Titik Satgas) ----------
+function renderFinderOptions() {
+  $("dl-points").replaceChildren(...state.sorted.map((p) => el("option", { value: pointLabel(p) })));
+}
+
+function setFinderMsg(text) {
+  $("finder-msg").textContent = text;
+}
+
+function openFromFinder(p) {
+  setFinderMsg("");
+  focusPoint(p);
+}
+
+// Pilihan dari daftar isian memunculkan label persis. Ketik manual juga cocok kalau label lengkapnya diketik.
+$("finder").addEventListener("input", (e) => {
+  const exact = state.sorted.find((p) => pointLabel(p) === e.target.value);
+  if (exact) openFromFinder(exact);
+});
+// Enter memakai pencocokan sebagian (kata di Lokasi Modular atau Titik).
+$("finder").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  if (!e.target.value.trim()) return setFinderMsg("");
+  const p = findPoint(state.sorted, e.target.value);
+  if (p) openFromFinder(p);
+  else setFinderMsg("Titik tidak ditemukan. Coba kata lain, atau pilih dari daftar.");
+});
+
 // ---------- Tabel ----------
 function rowFor(p) {
   const { filled, total, level } = completeness(p);
@@ -137,7 +167,7 @@ function renderTable() {
   $("tnext").disabled = page >= pages;
 }
 
-// ---------- Pilih titik (dari baris tabel atau lingkaran peta) ----------
+// ---------- Pilih titik (dari pencarian, baris tabel, atau lingkaran peta) ----------
 function focusPoint(p) {
   state.selected = p;
   if (hasCoords(p)) map.flyTo([p.lat, p.lng], Math.max(map.getZoom(), 14), { duration: 0.6 });
@@ -146,7 +176,7 @@ function focusPoint(p) {
   renderTable();
 }
 
-// ---------- Panel dokumentasi ----------
+// ---------- Kartu SPBU ----------
 function openPanel(p) {
   state.point = p;
   state.cat = CATEGORIES.find(([key]) => count(p, key) > 0)?.[0] ?? CATEGORIES[0][0];
@@ -170,26 +200,45 @@ function closePanel() {
   renderTable();
 }
 
+function selectCat(key) {
+  state.cat = key;
+  state.page = 1;
+  renderPanel();
+}
+
+// Tabel 6 kategori. Kategori kosong menulis "Belum ada dokumentasi". Baris yang dipilih menampilkan fotonya.
+function renderCatTable() {
+  const p = state.point;
+  $("cat-rows").replaceChildren(...CATEGORIES.map(([key, label]) => {
+    const n = count(p, key);
+    const active = key === state.cat;
+    const btn = el("button", { type: "button", className: "cat-btn", textContent: label, "aria-pressed": String(active) });
+    const tr = el("tr", { className: active ? "is-active" : "" },
+      el("td", {}, btn),
+      el("td", { className: "num" }, n
+        ? el("span", { textContent: `${n} foto` })
+        : el("span", { className: "cat-empty", textContent: "Belum ada dokumentasi" })));
+    tr.addEventListener("click", () => selectCat(key));
+    return tr;
+  }));
+}
+
 function renderPanel() {
   const p = state.point;
   if (!p) return;
-  const total = totalPhotos(p);
-  $("none-note").hidden = total > 0;
-
-  $("cat").replaceChildren(...CATEGORIES.map(([key, label]) =>
-    el("option", { value: key, textContent: `${label} (${count(p, key)})` })));
-  $("cat").value = state.cat;
+  renderCatTable();
 
   const urls = p.areas[state.cat];
   const { items, page, pages } = pageOf(urls, state.page);
   state.page = page;
   state.list = items;
-  $("count").textContent = `${urls.length} foto di kategori ini`;
+  $("grid-title").textContent = categoryLabel(state.cat);
+  $("count").textContent = `${urls.length} foto`;
 
   const grid = $("grid");
   grid.replaceChildren();
-  if (!urls.length && total > 0) grid.append(el("p", { className: "empty", textContent: "Belum ada foto di kategori ini." }));
-  const label = CATEGORIES.find(([k]) => k === state.cat)[1];
+  if (!urls.length) grid.append(el("p", { className: "empty", textContent: "Belum ada dokumentasi di kategori ini." }));
+  const label = categoryLabel(state.cat);
   items.forEach((src, i) => {
     const img = el("img", { src, alt: `${label} ${i + 1}`, loading: "lazy" });
     const btn = el("button", { type: "button", className: "thumb", "aria-label": `Perbesar foto ${i + 1}` }, img);
@@ -232,7 +281,7 @@ async function loadPoints() {
     state.sorted = sortPoints(state.points);
     state.loaded = true;
 
-    // Kalau panel sedang terbuka (mis. habis tambah foto), tampilkan data terbaru.
+    // Kartu yang sedang terbuka (mis. habis tambah dokumentasi) menampilkan data terbaru.
     if (state.point) {
       const fresh = state.points.find((p) => isSame(p, state.point)) ?? null;
       state.point = fresh;
@@ -243,6 +292,7 @@ async function loadPoints() {
     renderKpi();
     renderMap();
     renderTable();
+    renderFinderOptions();
 
     const plotted = state.points.filter(hasCoords);
     if (!state.fitted && plotted.length) {
@@ -262,7 +312,6 @@ $("tsize").addEventListener("change", (e) => { state.tableSize = Number(e.target
 $("tprev").addEventListener("click", () => { state.tablePage--; renderTable(); });
 $("tnext").addEventListener("click", () => { state.tablePage++; renderTable(); });
 
-$("cat").addEventListener("change", (e) => { state.cat = e.target.value; state.page = 1; renderPanel(); });
 $("prev").addEventListener("click", () => { state.page--; renderPanel(); });
 $("next").addEventListener("click", () => { state.page++; renderPanel(); });
 $("close").addEventListener("click", closePanel);
@@ -271,13 +320,13 @@ $("lb-close").addEventListener("click", closeLb);
 $("lb-prev").addEventListener("click", () => { state.lb--; showLb(); });
 $("lb-next").addEventListener("click", () => { state.lb++; showLb(); });
 
-$("open-upload").addEventListener("click", () => openUpload(null, { onChange: loadPoints }));
+// Tambah dokumentasi hanya dari kartu SPBU, jadi lokasinya selalu terkunci ke titik itu.
 $("panel-add").addEventListener("click", () => {
   const p = state.point;
   if (p) openUpload({ modular: p.modular, titik: p.titik }, { onChange: loadPoints });
 });
 
-// Escape menutup lapisan paling atas: lightbox, lalu popup upload, lalu panel.
+// Escape menutup lapisan paling atas: lightbox, lalu popup tambah dokumentasi, lalu kartu.
 document.addEventListener("keydown", (e) => {
   if (!$("lb").hidden) {
     if (e.key === "Escape") closeLb();

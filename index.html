@@ -17,7 +17,6 @@
     <span class="brand-sub">Rekap titik Satgas</span>
   </div>
   <nav class="actions" aria-label="Aksi utama">
-    <button id="open-upload" class="btn btn-ghost" type="button">Tambah foto</button>
     <a class="btn btn-primary" href="/login/">Login</a>
   </nav>
 </header>
@@ -51,6 +50,19 @@
     </article>
   </section>
 
+  <section class="card finder" aria-labelledby="finder-title">
+    <div>
+      <h2 id="finder-title">Cari SPBU</h2>
+      <p class="muted">Ketik Lokasi Modular atau Titik Satgas, lalu pilih untuk membuka dokumentasinya.</p>
+    </div>
+    <div>
+      <label class="sr-only" for="finder">Cari Lokasi Modular atau Titik Satgas</label>
+      <input id="finder" type="search" list="dl-points" placeholder="Contoh: KM 10 A atau Sumut 1" autocomplete="off">
+      <datalist id="dl-points"></datalist>
+      <p id="finder-msg" class="finder-msg" role="status"></p>
+    </div>
+  </section>
+
   <section class="card map-card" aria-labelledby="map-title">
     <div class="card-head">
       <div>
@@ -74,8 +86,8 @@
       </div>
       <div class="tools">
         <label class="search">
-          <span class="sr-only">Cari modular atau titik</span>
-          <input id="search" type="search" placeholder="Cari modular atau titik…" autocomplete="off">
+          <span class="sr-only">Saring tabel</span>
+          <input id="search" type="search" placeholder="Saring modular atau titik…" autocomplete="off">
         </label>
         <label class="field-inline">Tampil
           <select id="tsize" aria-label="Jumlah baris per halaman">
@@ -110,14 +122,24 @@
       <a id="panel-maps" class="maps-link" target="_blank" rel="noopener" hidden>Buka di Google Maps ↗</a>
     </div>
     <div class="panel-actions">
-      <button id="panel-add" class="btn btn-primary btn-sm" type="button">Tambah foto</button>
+      <button id="panel-add" class="btn btn-primary btn-sm" type="button">Tambah dokumentasi</button>
       <button id="close" class="icon-btn" type="button" aria-label="Tutup panel">×</button>
     </div>
   </div>
-  <p id="none-note" class="note" hidden>Belum ada dokumentasi untuk titik ini.</p>
-  <label class="sr-only" for="cat">Kategori dokumentasi</label>
-  <select id="cat" class="select"></select>
-  <p id="count" class="muted"></p>
+
+  <div class="table-scroll cat-scroll">
+    <table class="cat-table">
+      <thead>
+        <tr><th scope="col">Kategori</th><th scope="col" class="num">Dokumentasi</th></tr>
+      </thead>
+      <tbody id="cat-rows"></tbody>
+    </table>
+  </div>
+
+  <div class="grid-head">
+    <h3 id="grid-title" class="grid-title"></h3>
+    <span id="count" class="muted"></span>
+  </div>
   <div id="grid" class="grid"></div>
   <nav class="pager" aria-label="Halaman foto">
     <button id="prev" type="button">‹ Sebelumnya</button>
@@ -138,12 +160,12 @@
     <div class="accent" aria-hidden="true"></div>
     <div class="upload-head">
       <div>
-        <h2 id="upload-title">Tambah foto</h2>
+        <h2 id="upload-title">Tambah dokumentasi</h2>
         <p id="upload-sub" class="muted"></p>
       </div>
       <button id="upload-close" class="icon-btn" type="button" aria-label="Tutup form">×</button>
     </div>
-    <iframe id="upload-frame" title="Form upload foto" src="about:blank"></iframe>
+    <iframe id="upload-frame" title="Form tambah dokumentasi" src="about:blank"></iframe>
   </div>
 </div>
 

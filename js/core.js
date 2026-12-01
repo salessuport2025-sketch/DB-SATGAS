@@ -103,3 +103,21 @@ export function uploadUrl(loc) {
   }
   return `/form/?${params.toString()}`;
 }
+
+// Label satu titik untuk kotak pencarian: "Titik · Lokasi Modular".
+export function pointLabel(p) {
+  return `${p.titik || "(tanpa nama)"} · ${p.modular || "-"}`;
+}
+
+// Cari satu titik dari teks yang diketik. Label persis, lalu titik persis, lalu titik yang diawali teks, lalu semua kata cocok.
+// Mengembalikan null kalau tidak ada yang cocok.
+export function findPoint(points, query) {
+  const q = String(query ?? "").trim().toLowerCase();
+  if (!q) return null;
+  const exact = points.find((p) => pointLabel(p).toLowerCase() === q);
+  if (exact) return exact;
+  const byTitik = points.find((p) => (p.titik || "").toLowerCase() === q);
+  if (byTitik) return byTitik;
+  const hits = searchPoints(points, q);
+  return hits.find((p) => (p.titik || "").toLowerCase().startsWith(q)) ?? hits[0] ?? null;
+}
