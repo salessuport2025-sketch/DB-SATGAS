@@ -10,9 +10,15 @@ var WS_FIRST_ROW = 7;                // baris 4 header, 5-6 subtotal, data mulai
 var WS_STATUS_TITIK = 'Confirm ROS'; // hanya titik dengan status ini yang tampil (59 titik)
 var DRIVE_ROOT_ID = '1e0A4Vmaw4RTur7cikjjo55_VqjG-_fw-';
 var CATEGORIES = ['pra_ops', 'modular', 'tenda', 'istirahat', 'branding', 'equipment'];
-var RESPONSE_HEADER = ['id', 'timestamp', 'modular', 'titik', 'uploader']
-  .concat(CATEGORIES.map(function (c) { return 'link_' + c; }))
-  .concat(CATEGORIES.map(function (c) { return 'status_' + c; }));
+// Label kategori seperti di respons Google Form (Foto 1 - Pra Ops, dst).
+var CATEGORY_LABELS = { pra_ops: 'Pra Ops', modular: 'Modular', tenda: 'Tenda Kemasan', istirahat: 'Tempat Istirahat',
+  branding: 'Branding & Signed', equipment: 'Equipment Pendukung' };
+// Layout sheet response: A Timestamp, B Lokasi Modular Satgas, C Titik Satgas, D-I Foto 1-6 (link Drive),
+// J Uploader, K ID, L-Q Status per kategori (L-Q sama seperti sebelumnya, dipakai adminAccept_).
+var RESPONSE_HEADER = ['Timestamp', 'Lokasi Modular Satgas', 'Titik Satgas']
+  .concat(CATEGORIES.map(function (c, i) { return 'Foto ' + (i + 1) + ' - ' + CATEGORY_LABELS[c]; }))
+  .concat(['Uploader', 'ID'])
+  .concat(CATEGORIES.map(function (c) { return 'Status ' + CATEGORY_LABELS[c]; }));
 var MAX_PHOTO_CHARS = 12 * 1024 * 1024;
 var TZ = 'Asia/Jakarta';
 
@@ -108,8 +114,9 @@ function submit_(p) {
   var id = Utilities.getUuid();
   var sh = responseSheet_();
   // Apostrof di depan supaya Sheets menyimpan teks, bukan Date.
-  sh.appendRow([id, "'" + Utilities.formatDate(now, TZ, 'yyyy-MM-dd HH:mm:ss'), modular, titik, uploader]
+  sh.appendRow(["'" + Utilities.formatDate(now, TZ, 'yyyy-MM-dd HH:mm:ss'), modular, titik]
     .concat(links)
+    .concat([uploader, id])
     .concat(CATEGORIES.map(function () { return ''; })));
   return { id: id };
 }
@@ -219,12 +226,39 @@ function uniqueLocs_(locs) {
 
 // ---------- Sheet response ----------
 
-// Kolom: A id, B timestamp, C modular, D titik, E uploader, F-K link (6 kategori), L-Q status (6 kategori).
+// Kolom sheet response: A Timestamp, B Lokasi Modular, C Titik, D-I Foto 1-6 (link Drive), J Uploader, K ID, L-Q status.
+// Sheet lama (A berisi id) dipindah ke layout ini sekali saja. Baris dan foto tidak dihapus.
 function responseSheet_() {
   var sh = SpreadsheetApp.openById(prop_('RESPONSE_SHEET_ID')).getSheetByName('response');
   if (!sh) throw new Error('Tab "response" tidak ada');
-  if (sh.getLastRow() === 0) sh.appendRow(RESPONSE_HEADER);
+  ensureResponseLayout_(sh);
   return sh;
+}
+
+function ensureResponseLayout_(sh) {
+  var width = RESPONSE_HEADER.length;
+  if (sh.getLastRow() === 0) { sh.appendRow(RESPONSE_HEADER); return; }
+  if (str_(sh.getRange(1, 1).getValue()) === RESPONSE_HEADER[0]) return;
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    if (str_(sh.getRange(1, 1).getValue()) === RESPONSE_HEADER[0]) return; // sudah dipindah proses lain
+    var n = sh.getLastRow();
+    if (n > 1) {
+      var rows = sh.getRange(2, 1, n - 1, width).getValues().map(function (r) {
+        // Lama: A id, B timestamp, C modular, D titik, E uploader, F-K link, L-Q status.
+        var ts = r[1] instanceof Date ? tsText_(r[1]) : str_(r[1]);
+        return [ts ? "'" + ts : '', str_(r[2]), str_(r[3])]
+          .concat(r.slice(5, 11).map(str_))
+          .concat([str_(r[4]), str_(r[0])])
+          .concat(r.slice(11, 17).map(str_));
+      });
+      sh.getRange(2, 1, n - 1, width).setValues(rows);
+    }
+    sh.getRange(1, 1, 1, width).setValues([RESPONSE_HEADER]);
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function readResponses_() {
@@ -232,10 +266,10 @@ function readResponses_() {
   var n = sh.getLastRow();
   if (n < 2) return [];
   return sh.getRange(2, 1, n - 1, RESPONSE_HEADER.length).getValues().map(function (r, i) {
-    var o = { row: i + 2, id: str_(r[0]), timestamp: tsText_(r[1]), modular: str_(r[2]), titik: str_(r[3]),
-      uploader: str_(r[4]), links: {}, status: {} };
+    var o = { row: i + 2, timestamp: tsText_(r[0]), modular: str_(r[1]), titik: str_(r[2]),
+      uploader: str_(r[9]), id: str_(r[10]), links: {}, status: {} };
     CATEGORIES.forEach(function (c, j) {
-      o.links[c] = str_(r[5 + j]);
+      o.links[c] = str_(r[3 + j]);
       o.status[c] = str_(r[11 + j]);
     });
     return o;
