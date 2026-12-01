@@ -17,6 +17,9 @@
   --red: #ed1c24;        /* merah Pertamina */
   --red-ink: #b4121a;    /* teks merah, kontras AA di putih */
   --red-soft: #fdecec;
+  --orange: #b84f08;     /* badge jumlah dan status Menunggu; putih di atasnya kontras AA */
+  --orange-ink: #8a3b00;
+  --orange-soft: #fff1e4;
   --header-h: 62px;      /* tinggi header sticky; laci panel mulai tepat di bawahnya */
   --radius-lg: 16px;
   --radius: 12px;
@@ -164,11 +167,31 @@ td.empty { text-align: center; color: var(--ink-muted); padding: 24px 12px; curs
 .eyebrow { font-size: 12px; color: var(--ink-muted); }
 .panel-meta { margin-top: 2px; }
 .maps-link { display: inline-block; margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--blue); }
-/* Kotak pencarian SPBU di atas peta */
-.finder { display: grid; gap: 12px; align-items: start; }
-@media (min-width: 900px) { .finder { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: center; } }
-.finder input[type="search"] { display: block; width: 100%; min-width: 0; min-height: 44px; font-size: 15px; }
+/* Kotak pencarian SPBU di kepala kartu peta */
+.finder-box { width: 100%; }
+@media (min-width: 900px) { .finder-box { width: 360px; } }
+.finder-box input[type="search"] { display: block; width: 100%; min-width: 0; min-height: 44px; font-size: 15px; }
 .finder-msg { min-height: 1.4em; margin-top: 6px; font-size: 13px; color: var(--red-ink); }
+
+/* ---------- Rekap SPBU (daftar di bawah peta) ---------- */
+.rekap-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 900px) { .rekap-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.rekap-row {
+  display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; align-items: center; gap: 10px;
+  width: 100%; min-height: 56px; padding: 8px 12px; text-align: left; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer;
+}
+.rekap-row:hover { background: var(--blue-soft); border-color: #c5dbf3; }
+.rekap-row.is-selected { background: var(--blue-soft); border-color: var(--blue); box-shadow: inset 3px 0 0 var(--blue); }
+.rekap-no { font-size: 12px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.rekap-main { display: flex; flex-direction: column; min-width: 0; }
+.rekap-main > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rekap-main strong { font-size: 14px; }
+.rekap-main .muted { font-size: 12px; }
+.seg { display: inline-flex; gap: 3px; }
+.seg i { display: block; width: 10px; height: 10px; border-radius: 3px; background: var(--line-strong); }
+.seg i.on { background: var(--green); }
+.rekap-empty { grid-column: 1 / -1; padding: 24px 0; text-align: center; color: var(--ink-muted); }
 
 /* Tabel 6 kategori di kartu SPBU */
 .cat-scroll { margin-top: 14px; }
@@ -195,15 +218,38 @@ td.empty { text-align: center; color: var(--ink-muted); padding: 24px 12px; curs
   }
 }
 
+/* ---------- Login: pop up dari tombol Login, dan halaman /login/ (tanpa teks info) ---------- */
+.login-pop { position: fixed; inset: 0; z-index: 1350; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(16, 24, 40, .55); }
+.login-box { position: relative; width: min(400px, 100%); padding: 28px 24px 24px; background: var(--surface); border-radius: var(--radius-lg); box-shadow: 0 16px 48px rgba(16, 24, 40, .3); }
+.login-close { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; font-size: 20px; }
+.login-page { min-height: 100vh; display: grid; place-items: center; padding: 16px; background: var(--bg); }
+.login-page .login-box { border: 1px solid var(--line); box-shadow: var(--shadow); }
+.login-form { display: grid; gap: 16px; }
+.login-field { display: grid; gap: 6px; }
+.login-label { font-size: 12px; font-weight: 700; letter-spacing: .06em; color: var(--ink-muted); }
+.login-input { width: 100%; min-height: 48px; padding: 10px 14px; font: inherit; font-size: 15px; color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
+.login-input::placeholder { color: #98a2b3; }
+.login-input:focus { border-color: var(--blue); outline: 3px solid rgba(0, 84, 166, .2); outline-offset: 0; }
+.login-submit { min-height: 48px; margin-top: 4px; border: 0; border-radius: var(--radius-sm); background: var(--blue-ink); color: #fff; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.login-submit:hover { background: #00305f; }
+.login-submit:disabled { opacity: .6; cursor: default; }
+.login-error { min-height: 1.2em; font-size: 13px; color: var(--red-ink); }
+
 /* ---------- Popup marker di peta ---------- */
-.popup { font-size: 13px; max-width: 220px; color: var(--ink); }
+.popup { font-size: 13px; max-width: 240px; color: var(--ink); }
 .popup strong { display: block; font-size: 14px; }
 .popup .muted { display: block; margin-top: 2px; }
 .popup .pop-status { margin: 6px 0; font-weight: 600; }
 .popup .pop-none { color: var(--red-ink); }
 .popup img { display: block; width: 100%; margin: 6px 0; border-radius: 6px; }
 .popup a { color: var(--blue); }
-.popup .pop-btn { width: 100%; min-height: 36px; margin-top: 6px; border: 0; border-radius: 999px; background: var(--blue); color: #fff; font-weight: 600; cursor: pointer; }
+.popup .pop-btn { width: 100%; min-height: 36px; margin-top: 8px; border: 0; border-radius: 999px; background: var(--blue); color: #fff; font-weight: 600; cursor: pointer; }
+
+/* Info titik dari sheet WS: dipakai di popup peta dan kartu. Jumlah tampil sebagai badge oranye. */
+.pop-info { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 8px 0 0; font-size: 13px; }
+.pop-info dt { color: var(--ink-muted); }
+.pop-info dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.pop-badge { display: inline-block; min-width: 26px; padding: 0 8px; border-radius: 999px; background: var(--orange); color: #fff; font-weight: 700; text-align: center; line-height: 20px; }
 
 /* ---------- Lightbox foto (latar gelap hanya untuk foto) ---------- */
 .lb { position: fixed; inset: 0; z-index: 1400; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(16, 24, 40, .92); }

@@ -23,6 +23,11 @@ export function safeUrl(value, base) {
   }
 }
 
+// Jumlah dari sheet WS. Bukan angka (kosong) jadi null, supaya UI menampilkan "–".
+function countOrNull(v) {
+  return typeof v === "number" && Number.isFinite(v) ? v : null;
+}
+
 function toCoord(v, min, max) {
   const n = typeof v === "string" ? Number(v.trim()) : v;
   return typeof n === "number" && Number.isFinite(n) && n >= min && n <= max ? n : null;
@@ -46,6 +51,10 @@ export function normalizePoints(raw, base) {
       modular: String(p.modular ?? ""),
       titik: String(p.titik ?? ""),
       maps: safeUrl(p.maps, base),
+      mor: String(p.mor ?? ""),
+      kategori: String(p.kategori ?? ""),
+      jumlahModular: countOrNull(p.jumlah_modular),
+      jumlahTenda: countOrNull(p.jumlah_tenda),
       lat,
       lng,
       snapshot: safeUrl(p.snapshot_url, base),

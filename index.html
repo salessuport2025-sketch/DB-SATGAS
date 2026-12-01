@@ -17,7 +17,7 @@
     <span class="brand-sub">Rekap titik Satgas</span>
   </div>
   <nav class="actions" aria-label="Aksi utama">
-    <a class="btn btn-primary" href="/login/">Login</a>
+    <button id="login-open" class="btn btn-primary" type="button" aria-haspopup="dialog">Login</button>
   </nav>
 </header>
 
@@ -50,24 +50,17 @@
     </article>
   </section>
 
-  <section class="card finder" aria-labelledby="finder-title">
-    <div>
-      <h2 id="finder-title">Cari SPBU</h2>
-      <p class="muted">Ketik Lokasi Modular atau Titik Satgas, lalu pilih untuk membuka dokumentasinya.</p>
-    </div>
-    <div>
-      <label class="sr-only" for="finder">Cari Lokasi Modular atau Titik Satgas</label>
-      <input id="finder" type="search" list="dl-points" placeholder="Contoh: KM 10 A atau Sumut 1" autocomplete="off">
-      <datalist id="dl-points"></datalist>
-      <p id="finder-msg" class="finder-msg" role="status"></p>
-    </div>
-  </section>
-
   <section class="card map-card" aria-labelledby="map-title">
     <div class="card-head">
       <div>
         <h2 id="map-title">Peta titik SPBU</h2>
-        <p class="muted">Klik lingkaran atau baris tabel untuk melihat dokumentasi.</p>
+        <p class="muted">Cari SPBU atau klik lingkaran untuk melihat dokumentasinya.</p>
+      </div>
+      <div class="finder-box">
+        <label class="sr-only" for="finder">Cari Lokasi Modular atau Titik Satgas</label>
+        <input id="finder" type="search" list="dl-points" placeholder="Cari Lokasi Modular atau Titik" autocomplete="off">
+        <datalist id="dl-points"></datalist>
+        <p id="finder-msg" class="finder-msg" role="status"></p>
       </div>
     </div>
     <div id="map" role="region" aria-label="Peta lokasi titik SPBU"></div>
@@ -78,31 +71,26 @@
     </ul>
   </section>
 
-  <section class="card" aria-labelledby="table-title">
+  <section class="card" aria-labelledby="rekap-title">
     <div class="card-head">
       <div>
-        <h2 id="table-title">Semua titik</h2>
-        <p id="table-count" class="muted"></p>
+        <h2 id="rekap-title">Rekap SPBU</h2>
+        <p id="rekap-count" class="muted"></p>
       </div>
       <div class="tools">
         <label class="search">
-          <span class="sr-only">Saring tabel</span>
+          <span class="sr-only">Saring SPBU</span>
           <input id="search" type="search" placeholder="Saring modular atau titik…" autocomplete="off">
         </label>
         <label class="field-inline">Tampil
-          <select id="tsize" aria-label="Jumlah baris per halaman">
+          <select id="tsize" aria-label="Jumlah SPBU per halaman">
             <option value="25">25</option><option value="50">50</option><option value="100">100</option>
           </select>
         </label>
       </div>
     </div>
-    <div class="table-scroll">
-      <table>
-        <thead id="thead"></thead>
-        <tbody id="rows"></tbody>
-      </table>
-    </div>
-    <nav class="pager" aria-label="Halaman tabel">
+    <ol id="rekap-list" class="rekap-list" aria-label="Daftar SPBU"></ol>
+    <nav class="pager" aria-label="Halaman rekap">
       <span id="tinfo" class="muted"></span>
       <span class="pager-btns">
         <button id="tprev" type="button">‹ Sebelumnya</button>
@@ -119,6 +107,7 @@
       <p id="panel-sub" class="eyebrow"></p>
       <h2 id="panel-title"></h2>
       <p id="panel-meta" class="muted"></p>
+      <div id="panel-info"></div>
       <a id="panel-maps" class="maps-link" target="_blank" rel="noopener" hidden>Buka di Google Maps ↗</a>
     </div>
     <div class="panel-actions">
@@ -166,6 +155,24 @@
       <button id="upload-close" class="icon-btn" type="button" aria-label="Tutup form">×</button>
     </div>
     <iframe id="upload-frame" title="Form tambah dokumentasi" src="about:blank"></iframe>
+  </div>
+</div>
+
+<div id="login" class="login-pop" hidden role="dialog" aria-modal="true" aria-label="Login">
+  <div class="login-box">
+    <button id="login-close" class="icon-btn login-close" type="button" aria-label="Tutup login">×</button>
+    <form id="login-form" class="login-form">
+      <div class="login-field">
+        <label class="login-label" for="login-email">EMAIL PERTAMINA</label>
+        <input id="login-email" class="login-input" name="email" type="email" autocomplete="username" placeholder="nama@pertamina.com" required>
+      </div>
+      <div class="login-field">
+        <label class="login-label" for="login-pw">PASSWORD</label>
+        <input id="login-pw" class="login-input" name="password" type="password" autocomplete="current-password" placeholder="Masukkan password" required>
+      </div>
+      <button type="submit" class="login-submit">Masuk</button>
+      <p class="login-error" role="alert"></p>
+    </form>
   </div>
 </div>
 

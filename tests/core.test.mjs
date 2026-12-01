@@ -26,6 +26,20 @@ test("normalizePoints tetap menyimpan titik tanpa koordinat, dengan lat/lng null
   assert.equal(normalizePoints("bukan array").length, 0);
 });
 
+test("normalizePoints membawa MOR, kategori, dan jumlah Modular/Tenda, dan null kalau kosong", () => {
+  const [a, b] = normalizePoints([
+    { titik: "A", mor: "MOR III", kategori: "2. Modular+T.Kemasan", jumlah_modular: 1, jumlah_tenda: 0 },
+    { titik: "B" },
+  ]);
+  assert.equal(a.mor, "MOR III");
+  assert.equal(a.kategori, "2. Modular+T.Kemasan");
+  assert.equal(a.jumlahModular, 1);
+  assert.equal(a.jumlahTenda, 0);
+  assert.equal(b.mor, "");
+  assert.equal(b.jumlahModular, null);
+  assert.equal(b.jumlahTenda, null);
+});
+
 test("pageOf membagi 6 per halaman dan menjepit nomor halaman", () => {
   const items = Array.from({ length: 13 }, (_, i) => i);
   assert.equal(pageOf(items, 1).items.length, 6);

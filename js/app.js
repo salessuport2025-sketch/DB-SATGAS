@@ -2,6 +2,7 @@ import {
   CATEGORIES, normalizePoints, pageOf, completeness, searchPoints, sortPoints, pointLabel, findPoint,
 } from "./core.js";
 import { openUpload, closeUpload, isUploadOpen } from "./upload.js";
+import { openLogin, closeLogin, isLoginOpen, bindLoginForm } from "./login.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -12,10 +13,10 @@ const R_NORMAL = 8, R_HOVER = 11, R_SELECTED = 9;
 
 const state = {
   points: [], sorted: [], loaded: false, fitted: false,
-  point: null,            // titik yang kartunya terbuka
-  selected: null,         // titik yang disorot di peta dan tabel
+  point: null,            // SPBU yang kartunya terbuka
+  selected: null,         // SPBU yang disorot di peta dan rekap
   cat: CATEGORIES[0][0], page: 1, lb: 0, list: [],
-  query: "", tablePage: 1, tableSize: 25,
+  query: "", recapPage: 1, recapSize: 25,
 };
 
 const hasCoords = (p) => p.lat !== null && p.lng !== null;
@@ -25,10 +26,36 @@ const categoryLabel = (key) => CATEGORIES.find(([k]) => k === key)[1];
 const keyOf = (p) => `${p.modular}|${p.titik}`;
 const isSame = (a, b) => !!a && !!b && keyOf(a) === keyOf(b);
 
+// Atribut dengan tanda hubung (aria-*, data-*) harus lewat setAttribute, bukan properti.
 function el(tag, props = {}, ...kids) {
-  const node = Object.assign(document.createElement(tag), props);
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k.includes("-")) node.setAttribute(k, v);
+    else node[k] = v;
+  }
   node.append(...kids);
   return node;
+}
+
+// Info titik dari sheet WS (MOR, Kategori, Modular, Tenda). Jumlah tampil sebagai badge oranye; kosong tampil "–".
+function infoLines(p) {
+  const text = (v) => (v ? String(v) : "–");
+  const badge = (n) => el("span", { className: "pop-badge", textContent: n === null || n === undefined ? "–" : String(n) });
+  return el("dl", { className: "pop-info" },
+    el("dt", { textContent: "MOR" }), el("dd", { textContent: text(p.mor) }),
+    el("dt", { textContent: "Kategori" }), el("dd", { textContent: text(p.kategori) }),
+    el("dt", { textContent: "Modular" }), el("dd", {}, badge(p.jumlahModular)),
+    el("dt", { textContent: "Tenda" }), el("dd", {}, badge(p.jumlahTenda)));
+}
+
+// Isi popup di peta: nama titik, info WS, dan tombol untuk membuka kartu.
+function popupFor(p) {
+  const btn = el("button", { type: "button", className: "pop-btn", textContent: "Lihat dokumentasi" });
+  btn.addEventListener("click", () => focusPoint(p));
+  return el("div", { className: "popup" },
+    el("strong", { textContent: p.titik || "(tanpa nama)" }),
+    infoLines(p),
+    btn);
 }
 
 // ---------- Peta ----------
@@ -40,7 +67,7 @@ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
 
 const markers = L.layerGroup().addTo(map);
 const markerByKey = new Map();
-// Lingkaran sorot untuk titik yang dipilih. Tidak bisa diklik, jadi tidak menghalangi penanda.
+// Lingkaran sorot untuk SPBU yang dipilih. Tidak bisa diklik, jadi tidak menghalangi penanda.
 const halo = L.circleMarker([0, 0], { radius: 16, color: "#0054a6", weight: 3, fill: false, interactive: false });
 
 function markerFor(p) {
@@ -49,6 +76,7 @@ function markerFor(p) {
     radius: R_NORMAL, color: "#ffffff", weight: 2, fillColor: LEVEL_COLOR[level], fillOpacity: 1,
   });
   m.bindTooltip(p.titik || "(tanpa nama)", { direction: "top", offset: [0, -10], className: "titik-tip" });
+  m.bindPopup(popupFor(p), { offset: [0, -6], closeButton: true });
   m.on("click", () => focusPoint(p));
   m.on("mouseover", () => { m.setRadius(R_HOVER); m.bringToFront(); });
   m.on("mouseout", () => m.setRadius(isSame(p, state.selected) ? R_SELECTED : R_NORMAL));
@@ -70,7 +98,7 @@ function renderMap() {
   refreshHighlight();
 }
 
-// Sorot titik terpilih: lingkaran biru di sekeliling penanda, penanda sedikit lebih besar.
+// Sorot SPBU terpilih: lingkaran biru di sekeliling penanda, penanda sedikit lebih besar.
 function refreshHighlight() {
   const p = state.selected;
   const selKey = p ? keyOf(p) : null;
@@ -120,60 +148,69 @@ $("finder").addEventListener("keydown", (e) => {
   if (!e.target.value.trim()) return setFinderMsg("");
   const p = findPoint(state.sorted, e.target.value);
   if (p) openFromFinder(p);
-  else setFinderMsg("Titik tidak ditemukan. Coba kata lain, atau pilih dari daftar.");
+  else setFinderMsg("SPBU tidak ditemukan. Coba kata lain, atau pilih dari daftar.");
 });
 
-// ---------- Tabel ----------
-function rowFor(p) {
-  const { filled, total, level } = completeness(p);
-  const tr = el("tr", { className: isSame(p, state.selected) ? "is-selected" : "" },
-    el("td", { textContent: p.modular || "–" }),
-    el("td", {}, el("button", { type: "button", className: "titik-btn", textContent: p.titik || "(tanpa nama)" })),
-    ...CATEGORIES.map(([key]) => el("td", { className: `num${count(p, key) ? "" : " zero"}`, textContent: String(count(p, key)) })),
-    el("td", { className: "num" }, el("span", { className: `chip chip-${LEVEL_CHIP[level]}`, textContent: `${filled}/${total}` })));
-  tr.addEventListener("click", () => focusPoint(p));
-  tr.addEventListener("mouseenter", () => markerByKey.get(keyOf(p))?.setRadius(R_HOVER));
-  tr.addEventListener("mouseleave", () => markerByKey.get(keyOf(p))?.setRadius(isSame(p, state.selected) ? R_SELECTED : R_NORMAL));
-  return tr;
+// ---------- Rekap SPBU ----------
+// Enam segmen kecil: hijau = kategori sudah ada foto, abu-abu = belum. Nama kategori di tooltip.
+function segments(p) {
+  return el("span", { className: "seg", "aria-hidden": "true" },
+    ...CATEGORIES.map(([key, label]) => el("i", {
+      className: count(p, key) ? "on" : "",
+      title: `${label}: ${count(p, key)} foto`,
+    })));
 }
 
-function renderTable() {
+function recapItem(p, no) {
+  const { filled, total, level } = completeness(p);
+  const btn = el("button", {
+    type: "button",
+    className: `rekap-row${isSame(p, state.selected) ? " is-selected" : ""}`,
+    "aria-label": `${p.titik || "(tanpa nama)"}, ${p.modular || "tanpa modular"}, ${filled} dari ${total} kategori terdokumentasi`,
+  },
+    el("span", { className: "rekap-no", textContent: String(no) }),
+    el("span", { className: "rekap-main" },
+      el("strong", { textContent: p.titik || "(tanpa nama)" }),
+      el("span", { className: "muted", textContent: p.modular || "–" })),
+    segments(p),
+    el("span", { className: `chip chip-${LEVEL_CHIP[level]}`, textContent: `${filled}/${total}` }));
+  btn.addEventListener("click", () => focusPoint(p));
+  btn.addEventListener("mouseenter", () => markerByKey.get(keyOf(p))?.setRadius(R_HOVER));
+  btn.addEventListener("mouseleave", () => markerByKey.get(keyOf(p))?.setRadius(isSame(p, state.selected) ? R_SELECTED : R_NORMAL));
+  return el("li", {}, btn);
+}
+
+function renderRecap() {
   const found = searchPoints(state.sorted, state.query);
-  const { items, page, pages } = pageOf(found, state.tablePage, state.tableSize);
-  state.tablePage = page;
+  const { items, page, pages } = pageOf(found, state.recapPage, state.recapSize);
+  state.recapPage = page;
 
-  $("thead").replaceChildren(el("tr", {},
-    el("th", { textContent: "Modular" }),
-    el("th", { textContent: "Titik" }),
-    ...CATEGORIES.map(([, label]) => el("th", { className: "num", textContent: label })),
-    el("th", { className: "num", textContent: "Lengkap" })));
-
-  const colSpan = CATEGORIES.length + 3;
   if (!state.loaded) {
-    $("rows").replaceChildren(el("tr", {}, el("td", { colSpan, className: "empty", textContent: "Memuat titik…" })));
+    $("rekap-list").replaceChildren(el("li", { className: "rekap-empty", textContent: "Memuat SPBU…" }));
   } else if (!items.length) {
-    $("rows").replaceChildren(el("tr", {}, el("td", { colSpan, className: "empty", textContent: "Tidak ada titik yang cocok." })));
+    $("rekap-list").replaceChildren(el("li", { className: "rekap-empty", textContent: "Tidak ada SPBU yang cocok." }));
   } else {
-    $("rows").replaceChildren(...items.map(rowFor));
+    const offset = (page - 1) * state.recapSize;
+    $("rekap-list").replaceChildren(...items.map((p, i) => recapItem(p, offset + i + 1)));
   }
 
   const q = state.query.trim();
-  $("table-count").textContent = q ? `${found.length} dari ${state.points.length} titik cocok` : `${state.points.length} titik`;
-  const start = found.length ? (page - 1) * state.tableSize + 1 : 0;
-  const end = Math.min(page * state.tableSize, found.length);
+  $("rekap-count").textContent = q ? `${found.length} dari ${state.points.length} SPBU cocok` : `${state.points.length} SPBU`;
+  const start = found.length ? (page - 1) * state.recapSize + 1 : 0;
+  const end = Math.min(page * state.recapSize, found.length);
   $("tinfo").textContent = found.length ? `Menampilkan ${start}–${end} dari ${found.length}` : "";
   $("tpage").textContent = `Hal ${page} / ${pages}`;
   $("tprev").disabled = page <= 1;
   $("tnext").disabled = page >= pages;
 }
 
-// ---------- Pilih titik (dari pencarian, baris tabel, atau lingkaran peta) ----------
+// ---------- Pilih SPBU (dari pencarian, rekap, atau lingkaran peta) ----------
 function focusPoint(p) {
   state.selected = p;
   if (hasCoords(p)) map.flyTo([p.lat, p.lng], Math.max(map.getZoom(), 14), { duration: 0.6 });
   openPanel(p);
   refreshHighlight();
-  renderTable();
+  renderRecap();
 }
 
 // ---------- Kartu SPBU ----------
@@ -197,7 +234,7 @@ function closePanel() {
   state.point = null;
   state.selected = null;
   refreshHighlight();
-  renderTable();
+  renderRecap();
 }
 
 function selectCat(key) {
@@ -226,6 +263,7 @@ function renderCatTable() {
 function renderPanel() {
   const p = state.point;
   if (!p) return;
+  $("panel-info").replaceChildren(infoLines(p));
   renderCatTable();
 
   const urls = p.areas[state.cat];
@@ -291,7 +329,7 @@ async function loadPoints() {
 
     renderKpi();
     renderMap();
-    renderTable();
+    renderRecap();
     renderFinderOptions();
 
     const plotted = state.points.filter(hasCoords);
@@ -302,15 +340,15 @@ async function loadPoints() {
   } catch (err) {
     $("status").textContent = `Gagal memuat data (${err.message}). Coba muat ulang.`;
     state.loaded = true;
-    renderTable();
+    renderRecap();
   }
 }
 
 // ---------- Kontrol ----------
-$("search").addEventListener("input", (e) => { state.query = e.target.value; state.tablePage = 1; renderTable(); });
-$("tsize").addEventListener("change", (e) => { state.tableSize = Number(e.target.value); state.tablePage = 1; renderTable(); });
-$("tprev").addEventListener("click", () => { state.tablePage--; renderTable(); });
-$("tnext").addEventListener("click", () => { state.tablePage++; renderTable(); });
+$("search").addEventListener("input", (e) => { state.query = e.target.value; state.recapPage = 1; renderRecap(); });
+$("tsize").addEventListener("change", (e) => { state.recapSize = Number(e.target.value); state.recapPage = 1; renderRecap(); });
+$("tprev").addEventListener("click", () => { state.recapPage--; renderRecap(); });
+$("tnext").addEventListener("click", () => { state.recapPage++; renderRecap(); });
 
 $("prev").addEventListener("click", () => { state.page--; renderPanel(); });
 $("next").addEventListener("click", () => { state.page++; renderPanel(); });
@@ -319,6 +357,12 @@ $("close").addEventListener("click", closePanel);
 $("lb-close").addEventListener("click", closeLb);
 $("lb-prev").addEventListener("click", () => { state.lb--; showLb(); });
 $("lb-next").addEventListener("click", () => { state.lb++; showLb(); });
+
+// Login dari tombol kanan atas: pop up di atas halaman, bukan halaman terpisah.
+bindLoginForm($("login-form"));
+$("login-open").addEventListener("click", openLogin);
+$("login-close").addEventListener("click", closeLogin);
+$("login").addEventListener("click", (e) => { if (e.target === $("login")) closeLogin(); });
 
 // Tambah dokumentasi hanya dari kartu SPBU, jadi lokasinya selalu terkunci ke titik itu.
 $("panel-add").addEventListener("click", () => {
@@ -332,6 +376,8 @@ document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") closeLb();
     if (e.key === "ArrowLeft") { state.lb--; showLb(); }
     if (e.key === "ArrowRight") { state.lb++; showLb(); }
+  } else if (isLoginOpen()) {
+    if (e.key === "Escape") closeLogin();
   } else if (isUploadOpen()) {
     if (e.key === "Escape") closeUpload();
   } else if (!$("panel").hidden && e.key === "Escape") {

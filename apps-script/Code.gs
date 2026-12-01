@@ -46,14 +46,25 @@ function doPost(e) {
 // ---------- Lokasi (WS read-only + tab extra) ----------
 
 // Titik publik dari tab WS: baris data mulai WS_FIRST_ROW, hanya status WS_STATUS_TITIK.
-// Kolom F = status, I = Lokasi Modular, J = link Maps, K = Titik Satgas.
+// Kolom (A = 1): C Kategori, F Status, G MOR, I Lokasi Modular, J link Maps, K Titik Satgas,
+// L Jumlah Modular, S Jumlah Tenda Kemasan.
 function readLocations_() {
   var ws = SpreadsheetApp.openById(WS_SHEET_ID).getSheetByName('WS');
   var n = ws.getLastRow();
-  var rows = n >= WS_FIRST_ROW ? ws.getRange(WS_FIRST_ROW, 6, n - WS_FIRST_ROW + 1, 6).getValues() : []; // F..K
-  var base = rows.filter(function (r) { return str_(r[0]) === WS_STATUS_TITIK; })
-    .map(function (r) { return { modular: str_(r[3]), maps: str_(r[4]), titik: str_(r[5]) }; });
+  var rows = n >= WS_FIRST_ROW ? ws.getRange(WS_FIRST_ROW, 1, n - WS_FIRST_ROW + 1, 19).getValues() : []; // A..S
+  var base = rows.filter(function (r) { return str_(r[5]) === WS_STATUS_TITIK; })
+    .map(function (r) {
+      return { modular: str_(r[8]), maps: str_(r[9]), titik: str_(r[10]), mor: str_(r[6]), kategori: str_(r[2]),
+        jumlah_modular: numOrNull_(r[11]), jumlah_tenda: numOrNull_(r[18]) };
+    });
   return base.filter(function (x) { return x.titik; }).concat(readExtra_());
+}
+
+// Angka dari sheet. Sel kosong jadi null (tampil "–").
+function numOrNull_(v) {
+  if (str_(v) === '') return null;
+  var n = Number(v);
+  return isFinite(n) ? n : null;
 }
 
 // Kunci titik yang tahan beda spasi dan huruf besar/kecil. Dipakai untuk menggabungkan foto dan membuang duplikat.
@@ -66,7 +77,7 @@ function readExtra_() {
   var n = sh.getLastRow();
   if (n < 2) return [];
   return sh.getRange(2, 1, n - 1, 2).getValues()
-    .map(function (r) { return { modular: str_(r[0]), titik: str_(r[1]), maps: '' }; })
+    .map(function (r) { return { modular: str_(r[0]), titik: str_(r[1]), maps: '', mor: '', kategori: '', jumlah_modular: null, jumlah_tenda: null }; })
     .filter(function (x) { return x.titik; });
 }
 
@@ -213,8 +224,10 @@ function publicPoints_() {
     });
     var snapshot = CATEGORIES.map(function (c) { return areas[c][0]; }).filter(Boolean)[0] || null;
     var c = coords[str_(loc.maps)] || null;
-    return { modular: loc.modular, titik: loc.titik, maps: loc.maps || '', lat: c ? c.lat : null, lng: c ? c.lng : null,
-      snapshot_url: snapshot, areas: areas };
+    return { modular: loc.modular, titik: loc.titik, maps: loc.maps || '', mor: loc.mor || '', kategori: loc.kategori || '',
+      jumlah_modular: typeof loc.jumlah_modular === 'number' ? loc.jumlah_modular : null,
+      jumlah_tenda: typeof loc.jumlah_tenda === 'number' ? loc.jumlah_tenda : null,
+      lat: c ? c.lat : null, lng: c ? c.lng : null, snapshot_url: snapshot, areas: areas };
   });
 }
 
