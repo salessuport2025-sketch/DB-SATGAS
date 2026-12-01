@@ -649,6 +649,62 @@ function parseCoords_(input) {
   return null;
 }
 
+// ---------- Jalankan dari editor Apps Script (tanpa login admin) ----------
+// Fungsi di bawah tidak lewat doPost, jadi tidak bisa dipanggil dari web. Pilih namanya di dropdown Run, lalu Run.
+// Hasilnya masuk Logger (Executions) dan tab coords_log di Sheet response (bukan WS).
+
+// Tab coords_log: satu baris ringkasan per jalan, plus satu baris per link yang gagal.
+function coordsLogSheet_() {
+  var ss = SpreadsheetApp.openById(prop_('RESPONSE_SHEET_ID'));
+  var sh = ss.getSheetByName('coords_log');
+  if (!sh) {
+    sh = ss.insertSheet('coords_log');
+    sh.appendRow(['waktu', 'jenis', 'titik', 'link', 'alasan', 'kode_http', 'url_akhir', 'ringkasan']);
+  }
+  return sh;
+}
+
+function nowText_() {
+  return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss');
+}
+
+function writeCoordsLog_(jenis, summaryJson, failures) {
+  var sh = coordsLogSheet_();
+  var t = nowText_();
+  var rows = [[t, jenis, '', '', '', '', '', summaryJson]];
+  (failures || []).forEach(function (f) {
+    rows.push([t, 'gagal', f.titik, f.link, f.reason, f.code, f.finalUrl, '']);
+  });
+  sh.getRange(sh.getLastRow() + 1, 1, rows.length, 8).setValues(rows);
+}
+
+// Selesaikan koordinat sekarang (sampai batas 4,5 menit), lalu catat ringkasan dan setiap link yang gagal beserta alasannya.
+function runWarm() {
+  var out = warmCoords_();
+  var json = JSON.stringify(out);
+  Logger.log('runWarm ' + json);
+  writeCoordsLog_('warm', json, out.failed);
+  return out;
+}
+
+// Hitung titik unik di WS dan berapa yang sudah punya koordinat. Tidak mengambil koordinat baru.
+function runCoordsReport() {
+  var known = readCoords_();
+  var locs = uniqueLocs_(readLocations_());
+  var r = { titik: locs.length, dengan_link: 0, tanpa_link: 0, berkoordinat: 0, tanpa_koordinat: 0 };
+  locs.forEach(function (loc) {
+    var link = linkOf_(loc.maps);
+    if (!link) { r.tanpa_link++; return; }
+    r.dengan_link++;
+    if (known[link]) r.berkoordinat++;
+    else r.tanpa_koordinat++;
+  });
+  var json = JSON.stringify(r);
+  Logger.log('runCoordsReport ' + json);
+  writeCoordsLog_('laporan', json, []);
+  return r;
+}
+
 // ---------- Utilitas ----------
 
 function thumbs_(links, sz) {
