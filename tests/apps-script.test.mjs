@@ -154,6 +154,7 @@ function loadCtx() {
     CacheService: { getScriptCache: () => ({ get: (k) => { checkKey(k); return null; }, put: (k) => { checkKey(k); } }) },
     Logger: { log: () => {} },
     Utilities: utilStub(),
+    LockService: { getScriptLock: () => ({ waitLock: () => {}, releaseLock: () => {} }) },
   };
   vm.createContext(ctx);
   vm.runInContext(src, ctx);
@@ -182,7 +183,7 @@ test('fillCoords_ melewati yang sudah ada, dan menyimpan hasil baru ke tab coord
   const written = [];
   ctx.readCoords_ = () => ({ 'https://a': { lat: 1, lng: 1 } });
   ctx.coordsSheet_ = () => ({ getLastRow: () => 1, getRange: () => ({ setValues: (v) => written.push(...v) }) });
-  ctx.resolveMaps_ = (u) => (u === 'https://b' ? { lat: 3, lng: 4 } : null);
+  ctx.coordsFor_ = (u) => (u === 'https://b' ? { ok: true, lat: 3, lng: 4 } : { ok: false, reason: 'tidak ada' });
   const locs = [{ maps: 'https://a' }, { maps: 'https://b' }, { maps: 'https://c' }, { maps: 'https://b' }];
   const r = plain(ctx.fillCoords_(locs, 100000, true));
   assert.deepEqual(plain(written), [['https://b', 3, 4]]);
@@ -196,7 +197,7 @@ test('fillCoords_ berhenti saat batas waktu habis dan tidak memanggil resolusi',
   let calls = 0;
   ctx.readCoords_ = () => ({});
   ctx.coordsSheet_ = () => ({ getLastRow: () => 1, getRange: () => ({ setValues: () => {} }) });
-  ctx.resolveMaps_ = () => { calls++; return { lat: 1, lng: 1 }; };
+  ctx.coordsFor_ = () => { calls++; return { ok: true, lat: 1, lng: 1 }; };
   const r = plain(ctx.fillCoords_([{ maps: 'https://x' }], -1, true));
   assert.equal(calls, 0);
   assert.equal(r.pending, 1);
@@ -420,7 +421,120 @@ test('kunci cache dipendekkan supaya link Maps yang panjang tidak melewati batas
   assert.notEqual(key, ctx.cacheKey_('maps2:', long + 'y'));
   ctx.readCoords_ = () => ({});
   ctx.coordsSheet_ = () => ({ getLastRow: () => 1, getRange: () => ({ setValues: () => {} }) });
-  ctx.resolveMaps_ = () => null; // hanya menguji tulis cache 'miss:'
+  // Resolusi sungguhan: fetch palsu melempar error, jadi link dicatat gagal dan kunci 'miss:' ditulis.
   const r = plain(ctx.fillCoords_([{ maps: long }], 100000, false));
   assert.equal(r.pending, 1);
+});
+
+test('linkOf_ mengambil URL dari sel, membuang teks lain dan spasi', () => {
+  const ctx = loadCtx();
+  assert.equal(ctx.linkOf_('  https://maps.app.goo.gl/abc  '), 'https://maps.app.goo.gl/abc');
+  assert.equal(ctx.linkOf_('https://maps.app.goo.gl/abc.'), 'https://maps.app.goo.gl/abc');
+  assert.equal(ctx.linkOf_('Take Out Info PPN'), '');
+  assert.equal(ctx.linkOf_(''), '');
+  assert.equal(ctx.linkOf_('-6.2, 106.8'), '-6.2, 106.8');
+});
+
+test('resolveMapsDetail_ mengikuti halaman persetujuan Google lewat parameter continue=', () => {
+  const ctx = loadCtx();
+  const calls = [];
+  ctx.UrlFetchApp = { fetch: (url) => {
+    calls.push(url);
+    return { getResponseCode: () => 302, getHeaders: () => ({ Location: 'https://consent.google.com/m?continue=https%3A%2F%2Fwww.google.com%2Fmaps%2Fplace%2FSPBU%2Fdata%3D!3d4.9396673!4d97.77965&gl=ID' }), getContentText: () => '' };
+  } };
+  assert.deepEqual(plain(ctx.resolveMapsDetail_('https://maps.app.goo.gl/abc')), {
+    ok: true, lat: 4.9396673, lng: 97.77965, code: 302, finalUrl: 'https://www.google.com/maps/place/SPBU/data=!3d4.9396673!4d97.77965',
+  });
+  assert.deepEqual(calls, ['https://maps.app.goo.gl/abc']);
+});
+
+test('coordsInHtml_ membaca link yang di-escape di skrip (\\/ dan \\u0026)', () => {
+  const ctx = loadCtx();
+  const html = '<script>var u="https:\\/\\/www.google.com\\/maps\\/place\\/SPBU\\/data=!3d4.9396673!4d97.77965\\u0026hl=id";</script>';
+  assert.deepEqual(plain(ctx.coordsInHtml_(html)), { lat: 4.9396673, lng: 97.77965 });
+});
+
+test('fillCoords_ mencatat alasan, kode HTTP, dan alamat akhir untuk link yang gagal', () => {
+  const ctx = loadCtx();
+  ctx.UrlFetchApp = { fetch: () => ({ getResponseCode: () => 404, getHeaders: () => ({}), getContentText: () => '' }) };
+  ctx.readCoords_ = () => ({});
+  ctx.coordsSheet_ = () => ({ getLastRow: () => 1, getRange: () => ({ setValues: () => {} }) });
+  const r = plain(ctx.fillCoords_([
+    { titik: 'KM 1', maps: 'https://maps.app.goo.gl/a' },
+    { titik: 'KM 2', maps: 'Take Out' },
+    { titik: 'KM 3', maps: '' },
+  ], 100000, true));
+  assert.equal(r.saved, 0);
+  assert.equal(r.pending, 1);
+  assert.equal(r.noLink, 2);
+  assert.equal(r.total, 1);
+  assert.deepEqual(r.failed, [{ titik: 'KM 1', link: 'https://maps.app.goo.gl/a', reason: 'HTTP 404', code: 404, finalUrl: 'https://maps.app.goo.gl/a' }]);
+});
+
+test('warmCoords_ mengembalikan ringkasan dan alasan per link yang gagal, serta mencatatnya', () => {
+  const ctx = loadCtx();
+  const logs = [];
+  ctx.Logger = { log: (m) => logs.push(String(m)) };
+  ctx.readLocations_ = () => [
+    { modular: 'A', titik: 'KM 1', maps: 'https://maps.app.goo.gl/ok' },
+    { modular: 'A', titik: 'KM 2', maps: 'https://maps.app.goo.gl/no' },
+    { modular: 'A', titik: 'KM 3', maps: '' },
+  ];
+  ctx.readCoords_ = () => ({});
+  const written = [];
+  ctx.coordsSheet_ = () => ({ getLastRow: () => 1, getRange: () => ({ setValues: (v) => written.push(...v) }) });
+  ctx.UrlFetchApp = { fetch: (url) => (url.endsWith('/ok')
+    ? { getResponseCode: () => 302, getHeaders: () => ({ Location: 'https://www.google.com/maps/@4.9,97.7,17z' }), getContentText: () => '' }
+    : { getResponseCode: () => 200, getHeaders: () => ({}), getContentText: () => '<html></html>' }) };
+  const out = plain(ctx.warmCoords_());
+  assert.equal(out.total, 2);
+  assert.equal(out.saved, 1);
+  assert.equal(out.pending, 1);
+  assert.equal(out.failedCount, 1);
+  assert.equal(out.noLink, 1);
+  assert.deepEqual(out.failed.map((f) => [f.titik, f.reason, f.code, f.finalUrl]),
+    [['KM 2', 'tidak menemukan koordinat di halaman', 200, 'https://maps.app.goo.gl/no']]);
+  assert.deepEqual(plain(written), [['https://maps.app.goo.gl/ok', 4.9, 97.7]]);
+  assert.ok(logs.some((m) => m.includes('warmCoords total=2 saved=1 pending=1 gagal=1')), logs.join('\n'));
+  assert.ok(logs.some((m) => m.includes('KM 2') && m.includes('HTTP 200')), logs.join('\n'));
+});
+
+test('saveCoords_ menulis lewat link WS, mengganti yang sudah ada, dan melaporkan yang dilewati', () => {
+  const sheet = fakeSheet([
+    ['link', 'lat', 'lng'],
+    ['https://maps.app.goo.gl/x', 1, 2],
+    ['https://other.test', 5, 6],
+  ]);
+  const ctx = loadCtx();
+  ctx.coordsSheet_ = () => sheet;
+  ctx.readLocations_ = () => [
+    { modular: 'Sumut 1', titik: 'KM 41', maps: 'https://maps.app.goo.gl/x' },
+    { modular: 'Riau', titik: 'KM 9', maps: '' },
+  ];
+  const out = plain(ctx.saveCoords_({ items: [
+    { titik: 'km  41', lat: '3.6', lng: '98.6' },
+    { titik: 'KM 9', lat: 1, lng: 2 },
+    { titik: 'KM 99', lat: 1, lng: 2 },
+    { maps: 'https://maps.app.goo.gl/x', lat: 200, lng: 1 },
+    { maps: 'https://maps.app.goo.gl/baru', lat: 1.5, lng: 2.5 },
+    { titik: 'KM 41', lat: '', lng: 1 },
+  ] }));
+  assert.deepEqual(out, { received: 6, saved: 2, updated: 1, added: 1, skippedCount: 4, skipped: [
+    { titik: 'KM 9', reason: 'titik tidak punya link Maps di WS' },
+    { titik: 'KM 99', reason: 'titik tidak ditemukan di WS' },
+    { titik: 'https://maps.app.goo.gl/x', reason: 'lat/lng tidak valid' },
+    { titik: 'KM 41', reason: 'lat/lng tidak valid' },
+  ] });
+  assert.deepEqual(plain(sheet.data), [
+    ['link', 'lat', 'lng'],
+    ['https://maps.app.goo.gl/x', 3.6, 98.6],
+    ['https://other.test', 5, 6],
+    ['https://maps.app.goo.gl/baru', 1.5, 2.5],
+  ]);
+});
+
+test('saveCoords_ menolak items kosong atau lebih dari 200', () => {
+  const ctx = loadCtx();
+  assert.throws(() => ctx.saveCoords_({ items: [] }), (e) => e.status === 400);
+  assert.throws(() => ctx.saveCoords_({ items: Array(201).fill({ maps: 'https://maps.app.goo.gl/x' }) }), (e) => e.status === 400);
 });
