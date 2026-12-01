@@ -269,7 +269,7 @@ function renderPanel() {
   const urls = p.areas[state.cat];
   const { items, page, pages } = pageOf(urls, state.page);
   state.page = page;
-  state.list = items;
+  state.list = items.map((f) => f.url);
   $("grid-title").textContent = categoryLabel(state.cat);
   $("count").textContent = `${urls.length} foto`;
 
@@ -277,9 +277,15 @@ function renderPanel() {
   grid.replaceChildren();
   if (!urls.length) grid.append(el("p", { className: "empty", textContent: "Belum ada dokumentasi di kategori ini." }));
   const label = categoryLabel(state.cat);
-  items.forEach((src, i) => {
-    const img = el("img", { src, alt: `${label} ${i + 1}`, loading: "lazy" });
-    const btn = el("button", { type: "button", className: "thumb", "aria-label": `Perbesar foto ${i + 1}` }, img);
+  items.forEach((f, i) => {
+    const img = el("img", { src: f.url, alt: `${label} ${i + 1}`, loading: "lazy" });
+    // Hijau = sudah diterima, oranye = menunggu. Teks di pojok supaya tidak hanya warna.
+    const tag = el("span", { className: "thumb-tag", textContent: f.diterima ? "Diterima" : "Menunggu" });
+    const btn = el("button", {
+      type: "button",
+      className: `thumb ${f.diterima ? "is-diterima" : "is-menunggu"}`,
+      "aria-label": `Perbesar foto ${i + 1}, ${f.diterima ? "sudah diterima" : "menunggu"}`,
+    }, img, tag);
     btn.addEventListener("click", () => openLb(i));
     grid.append(btn);
   });

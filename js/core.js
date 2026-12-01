@@ -33,6 +33,13 @@ function toCoord(v, min, max) {
   return typeof n === "number" && Number.isFinite(n) && n >= min && n <= max ? n : null;
 }
 
+// Satu foto: { url, diterima }. Menerima objek { url, status } dari API, atau string (format lama, dianggap menunggu).
+function photoItem(v, base) {
+  const url = safeUrl(typeof v === "string" ? v : v?.url, base);
+  if (!url) return null;
+  return { url, diterima: typeof v === "object" && v !== null && v.status === "diterima" };
+}
+
 // Ubah respons /api/public/points jadi bentuk yang aman dipakai UI.
 // Titik tanpa koordinat valid tetap ada dengan lat/lng null; URL yang tidak aman dibuang.
 export function normalizePoints(raw, base) {
@@ -45,7 +52,7 @@ export function normalizePoints(raw, base) {
     const areas = {};
     for (const [key] of CATEGORIES) {
       const list = Array.isArray(p.areas?.[key]) ? p.areas[key] : [];
-      areas[key] = list.map((u) => safeUrl(u, base)).filter(Boolean);
+      areas[key] = list.map((v) => photoItem(v, base)).filter(Boolean);
     }
     out.push({
       modular: String(p.modular ?? ""),

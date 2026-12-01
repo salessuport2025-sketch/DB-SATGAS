@@ -186,7 +186,7 @@ function adminAccept_(p) {
   var kategori = kategoriKey_(p.kategori);
   var status = str_(p.status);
   if (!kategori) throw httpError_(400, 'kategori tidak valid');
-  if (status !== '' && status !== 'diterima') throw httpError_(400, 'status tidak valid');
+  if (status !== 'diterima') throw httpError_(400, 'status tidak valid');
   var row = readResponses_().filter(function (o) { return o.id === str_(p.id); })[0];
   if (!row) throw httpError_(404, 'id tidak ditemukan');
   if (!row.links[kategori]) throw httpError_(400, 'tidak ada foto ' + kategori + ' untuk id ini');
@@ -198,7 +198,8 @@ function adminAccept_(p) {
   return { ok: true };
 }
 
-// Titik publik: semua titik dari tab WS (tanpa syarat sudah ada foto). Foto "diterima" dipakai; kalau belum ada, pakai foto terbaru.
+// Titik publik: semua titik dari tab WS (tanpa syarat sudah ada foto). Setiap foto diberi status: 'diterima' (hijau di kartu)
+// atau 'menunggu' (oranye). Foto diterima tampil lebih dulu. Snapshot hanya dari foto yang sudah diterima.
 // Koordinat diambil dari tab coords. Yang belum ada dicoba diselesaikan, dibatasi waktu supaya respons cepat.
 function publicPoints_() {
   var groups = {};
@@ -214,15 +215,17 @@ function publicPoints_() {
     var rows = (groups[k] || []).sort(function (a, b) { return a.timestamp < b.timestamp ? 1 : -1; });
     var areas = {};
     CATEGORIES.forEach(function (c) {
-      var urls = rows.filter(function (o) { return o.status[c] === 'diterima' && o.links[c]; })
-        .map(function (o) { return thumb_(o.links[c], 'w1000'); });
-      if (!urls.length) {
-        var terbaru = rows.filter(function (o) { return o.links[c]; })[0];
-        if (terbaru) urls = [thumb_(terbaru.links[c], 'w1000')];
-      }
-      areas[c] = urls; // selalu 6 kunci, array kosong kalau belum ada foto
+      var foto = rows.filter(function (o) { return o.links[c]; }).map(function (o) {
+        return { url: thumb_(o.links[c], 'w1000'), status: o.status[c] === 'diterima' ? 'diterima' : 'menunggu' };
+      });
+      // selalu 6 kunci, array kosong kalau belum ada foto
+      areas[c] = foto.filter(function (f) { return f.status === 'diterima'; })
+        .concat(foto.filter(function (f) { return f.status !== 'diterima'; }));
     });
-    var snapshot = CATEGORIES.map(function (c) { return areas[c][0]; }).filter(Boolean)[0] || null;
+    var snapshot = CATEGORIES.map(function (c) {
+      var diterima = areas[c].filter(function (f) { return f.status === 'diterima'; })[0];
+      return diterima ? diterima.url : null;
+    }).filter(Boolean)[0] || null;
     var c = coords[str_(loc.maps)] || null;
     return { modular: loc.modular, titik: loc.titik, maps: loc.maps || '', mor: loc.mor || '', kategori: loc.kategori || '',
       jumlah_modular: typeof loc.jumlah_modular === 'number' ? loc.jumlah_modular : null,

@@ -19,7 +19,7 @@ test("normalizePoints tetap menyimpan titik tanpa koordinat, dengan lat/lng null
   ]);
   assert.equal(out.length, 3);
   assert.equal(out[0].lat, -6.2);
-  assert.deepEqual(out[0].areas.pra_ops, ["https://x/1.jpg"]);
+  assert.deepEqual(out[0].areas.pra_ops, [{ url: "https://x/1.jpg", diterima: false }]);
   assert.deepEqual(out[0].areas.tenda, []);
   assert.equal(out[1].lat, null);
   assert.equal(out[2].lat, null);
@@ -38,6 +38,16 @@ test("normalizePoints membawa MOR, kategori, dan jumlah Modular/Tenda, dan null 
   assert.equal(b.mor, "");
   assert.equal(b.jumlahModular, null);
   assert.equal(b.jumlahTenda, null);
+});
+
+test("normalizePoints menandai foto Diterima dan Menunggu dari objek { url, status }", () => {
+  const [a] = normalizePoints([
+    { titik: "A", areas: { pra_ops: [{ url: "https://x/1.jpg", status: "diterima" }, { url: "https://x/2.jpg", status: "menunggu" }] } },
+  ]);
+  assert.deepEqual(a.areas.pra_ops, [
+    { url: "https://x/1.jpg", diterima: true },
+    { url: "https://x/2.jpg", diterima: false },
+  ]);
 });
 
 test("pageOf membagi 6 per halaman dan menjepit nomor halaman", () => {

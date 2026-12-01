@@ -197,12 +197,12 @@
         : el('div', { class: 'noimg', text: 'Foto tidak tersedia' });
       var btn = el('button', {
         type: 'button',
-        class: diterima ? 'btn-cabut' : 'btn-terima',
+        class: 'btn-terima',
         'aria-pressed': String(diterima),
-        text: diterima ? 'Cabut' : 'Tandai Diterima',
-        on: { click: function () { toggle(it); } }
+        text: diterima ? 'Diterima' : 'Tandai Diterima',
+        on: { click: function () { accept(it); } }
       });
-      if (state.busy[it.id]) btn.disabled = true;
+      if (diterima || state.busy[it.id]) btn.disabled = true;
       return el('figure', { class: 'card-foto' + (diterima ? ' is-diterima' : '') }, [
         media,
         el('figcaption', {}, [
@@ -251,11 +251,11 @@
       $('gallery').showModal();
     }
 
-    // Tandai Diterima atau cabut. Tampilan langsung berubah, dikembalikan jika server menolak.
-    function toggle(it) {
-      if (state.busy[it.id]) return;
+    // Tandai Diterima. Hanya satu arah, tidak ada Cabut. Tampilan langsung berubah, dikembalikan jika server menolak.
+    function accept(it) {
+      if (state.busy[it.id] || it.status === 'diterima') return;
       var prev = it.status;
-      var next = prev === 'diterima' ? '' : 'diterima';
+      var next = 'diterima';
       it.status = next;
       state.busy[it.id] = true;
       setGalleryMsg('');
