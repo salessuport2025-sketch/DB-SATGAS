@@ -14,6 +14,35 @@ const OUT_W = 1600, OUT_H = 1200; // hasil akhir, sisi panjang ~1600px
 const $ = (id) => document.getElementById(id);
 const state = { locations: [], photos: {}, uploader: getUploaderId(), crop: null };
 
+// Mode embed: dipanggil dari popup "Tambah foto" di dashboard lewat iframe (?embed=1).
+// Kalau modular dan titik ikut dikirim, lokasi dikunci. Tanpa parameter, form berjalan seperti biasa.
+const params = new URLSearchParams(location.search);
+const EMBED = params.get('embed') === '1';
+const PRESET = EMBED && params.get('modular') && params.get('titik')
+  ? { modular: params.get('modular').trim(), titik: params.get('titik').trim() }
+  : null;
+if (EMBED) document.body.classList.add('embed');
+
+function notifyParent(action) {
+  if (EMBED && window.parent !== window) window.parent.postMessage({ type: 'satgas-form', action }, location.origin);
+}
+
+function ensurePreset() {
+  if (!PRESET) return;
+  const exists = state.locations.some((l) => l.modular === PRESET.modular && l.titik === PRESET.titik);
+  if (!exists) state.locations.push({ modular: PRESET.modular, titik: PRESET.titik, maps: '' });
+}
+
+function applyPreset() {
+  if (!PRESET) return;
+  $('modular').value = PRESET.modular;
+  $('titik').value = PRESET.titik;
+  $('locked-modular').textContent = PRESET.modular;
+  $('locked-titik').textContent = PRESET.titik;
+  document.body.classList.add('locked');
+  ensurePreset();
+}
+
 function getUploaderId() {
   try {
     let id = localStorage.getItem('satgas_uploader');
@@ -68,6 +97,7 @@ async function loadLocations() {
   const res = await fetch('/api/locations');
   if (!res.ok) throw new Error('HTTP ' + res.status);
   state.locations = await res.json();
+  ensurePreset();
   renderLists();
 }
 
@@ -297,6 +327,7 @@ $('confirm-yes').addEventListener('click', async () => {
     if (!res.ok) throw new Error('HTTP ' + res.status);
     $('confirm').hidden = true;
     $('done').hidden = false;
+    notifyParent('submitted');
   } catch (e) {
     $('confirm').hidden = true;
     setMsg('form-msg', 'Gagal mengirim, coba lagi (' + e.message + ').', true);
@@ -314,6 +345,7 @@ $('done-again').addEventListener('click', () => {
 });
 
 $('done-exit').addEventListener('click', () => {
+  if (EMBED) return notifyParent('close'); // popup dashboard yang menutup, bukan form
   state.photos = {};
   $('modular').value = '';
   $('titik').value = '';
@@ -385,4 +417,5 @@ function mineItem(it) {
 
 // ---------- Mulai ----------
 renderCards();
+applyPreset();
 loadLocations().catch((e) => setMsg('loc-msg', 'Daftar lokasi gagal dimuat (' + e.message + '). Muat ulang halaman.', true));

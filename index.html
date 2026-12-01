@@ -3,87 +3,148 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dashboard Dokumentasi SPBU</title>
+<meta name="color-scheme" content="light">
+<title>Dokumentasi SPBU</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<header class="top">
-  <h1>Dashboard Dokumentasi SPBU</h1>
-  <p id="status" class="status" role="status">Memuat titik…</p>
+<div class="accent" aria-hidden="true"></div>
+
+<header class="site-header">
+  <div class="brand">
+    <span class="brand-title">Dokumentasi SPBU</span>
+    <span class="brand-sub">Rekap titik Satgas</span>
+  </div>
+  <nav class="actions" aria-label="Aksi utama">
+    <button id="open-upload" class="btn btn-ghost" type="button">Tambah foto</button>
+    <a class="btn btn-primary" href="/login/">Login</a>
+  </nav>
 </header>
 
 <main class="wrap">
-  <section class="kpis" aria-label="Ringkasan">
-    <div class="kpi"><span class="kpi-label">Total titik</span><strong id="kpi-total">–</strong></div>
-    <div class="kpi"><span class="kpi-label">Titik di peta</span><strong id="kpi-map">–</strong></div>
-    <div class="kpi"><span class="kpi-label">Total modular</span><strong id="kpi-modular">–</strong></div>
-    <div class="kpi"><span class="kpi-label">Titik ada tenda</span><strong id="kpi-tenda">–</strong></div>
+  <section class="intro">
+    <h1>Rekap dokumentasi semua titik</h1>
+    <p id="status" class="status" role="status">Memuat titik…</p>
   </section>
 
-  <div class="split">
-    <section class="card" aria-labelledby="map-title">
-      <div class="card-head">
-        <h2 id="map-title">Peta layanan</h2>
-        <label class="inline">Kategori
-          <select id="map-cat"><option value="">Semua kategori</option></select>
-        </label>
-      </div>
-      <div id="map" aria-label="Peta lokasi SPBU"></div>
-      <p class="legend"><span class="dot" aria-hidden="true"></span> Titik SPBU. Klik titik untuk melihat dokumentasi.</p>
-    </section>
+  <section class="kpis" aria-label="Ringkasan">
+    <article class="kpi">
+      <span class="kpi-label">Total titik</span>
+      <strong id="kpi-total">–</strong>
+      <span id="kpi-modular" class="kpi-sub"></span>
+    </article>
+    <article class="kpi">
+      <span class="kpi-label">Titik di peta</span>
+      <strong id="kpi-map">–</strong>
+      <span class="kpi-sub">punya koordinat</span>
+    </article>
+    <article class="kpi kpi-green">
+      <span class="kpi-label">Lengkap 6 kategori</span>
+      <strong id="kpi-full">–</strong>
+      <span class="kpi-sub">semua kategori ada foto</span>
+    </article>
+    <article class="kpi kpi-red">
+      <span class="kpi-label">Belum ada foto</span>
+      <strong id="kpi-none">–</strong>
+      <span class="kpi-sub">belum ada dokumentasi</span>
+    </article>
+  </section>
 
-    <section class="card" aria-labelledby="table-title">
-      <div class="card-head">
-        <h2 id="table-title">Detail titik</h2>
-        <span id="table-count" class="muted"></span>
+  <section class="card map-card" aria-labelledby="map-title">
+    <div class="card-head">
+      <div>
+        <h2 id="map-title">Peta titik SPBU</h2>
+        <p class="muted">Klik lingkaran atau baris tabel untuk melihat dokumentasi.</p>
       </div>
-      <div class="table-scroll">
-        <table>
-          <thead id="thead"></thead>
-          <tbody id="rows"></tbody>
-        </table>
+    </div>
+    <div id="map" role="region" aria-label="Peta lokasi titik SPBU"></div>
+    <ul class="legend" aria-label="Keterangan warna lingkaran">
+      <li><span class="dot dot-red" aria-hidden="true"></span> Belum ada foto</li>
+      <li><span class="dot dot-blue" aria-hidden="true"></span> Sebagian kategori</li>
+      <li><span class="dot dot-green" aria-hidden="true"></span> Lengkap 6 kategori</li>
+    </ul>
+  </section>
+
+  <section class="card" aria-labelledby="table-title">
+    <div class="card-head">
+      <div>
+        <h2 id="table-title">Semua titik</h2>
+        <p id="table-count" class="muted"></p>
       </div>
-      <nav class="pager" aria-label="Halaman tabel">
-        <label class="inline">Tampil
+      <div class="tools">
+        <label class="search">
+          <span class="sr-only">Cari modular atau titik</span>
+          <input id="search" type="search" placeholder="Cari modular atau titik…" autocomplete="off">
+        </label>
+        <label class="field-inline">Tampil
           <select id="tsize" aria-label="Jumlah baris per halaman">
             <option value="25">25</option><option value="50">50</option><option value="100">100</option>
           </select>
         </label>
-        <span>
-          <button id="tprev" type="button">‹</button>
-          <span id="tpage"></span>
-          <button id="tnext" type="button">›</button>
-        </span>
-      </nav>
-    </section>
-  </div>
+      </div>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead id="thead"></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <nav class="pager" aria-label="Halaman tabel">
+      <span id="tinfo" class="muted"></span>
+      <span class="pager-btns">
+        <button id="tprev" type="button">‹ Sebelumnya</button>
+        <span id="tpage" class="muted"></span>
+        <button id="tnext" type="button">Berikutnya ›</button>
+      </span>
+    </nav>
+  </section>
 </main>
 
-<section id="panel" class="panel" hidden aria-labelledby="panel-title">
+<aside id="panel" class="panel" hidden aria-labelledby="panel-title">
   <div class="panel-head">
-    <div>
+    <div class="panel-titles">
+      <p id="panel-sub" class="eyebrow"></p>
       <h2 id="panel-title"></h2>
-      <p id="panel-sub" class="muted"></p>
+      <p id="panel-meta" class="muted"></p>
+      <a id="panel-maps" class="maps-link" target="_blank" rel="noopener" hidden>Buka di Google Maps ↗</a>
     </div>
-    <button id="close" class="icon-btn" type="button" aria-label="Tutup panel">×</button>
+    <div class="panel-actions">
+      <button id="panel-add" class="btn btn-primary btn-sm" type="button">Tambah foto</button>
+      <button id="close" class="icon-btn" type="button" aria-label="Tutup panel">×</button>
+    </div>
   </div>
+  <p id="none-note" class="note" hidden>Belum ada dokumentasi untuk titik ini.</p>
   <label class="sr-only" for="cat">Kategori dokumentasi</label>
-  <select id="cat"></select>
+  <select id="cat" class="select"></select>
   <p id="count" class="muted"></p>
   <div id="grid" class="grid"></div>
   <nav class="pager" aria-label="Halaman foto">
     <button id="prev" type="button">‹ Sebelumnya</button>
-    <span id="pageinfo"></span>
+    <span id="pageinfo" class="muted"></span>
     <button id="next" type="button">Berikutnya ›</button>
   </nav>
-</section>
+</aside>
 
 <div id="lb" class="lb" hidden role="dialog" aria-modal="true" aria-label="Pratinjau foto">
   <button id="lb-close" class="icon-btn lb-close" type="button" aria-label="Tutup">×</button>
   <button id="lb-prev" class="lb-nav lb-prev" type="button" aria-label="Foto sebelumnya">‹</button>
   <img id="lb-img" alt="">
   <button id="lb-next" class="lb-nav lb-next" type="button" aria-label="Foto berikutnya">›</button>
+</div>
+
+<div id="upload" class="upload" hidden role="dialog" aria-modal="true" aria-labelledby="upload-title">
+  <div class="upload-box">
+    <div class="accent" aria-hidden="true"></div>
+    <div class="upload-head">
+      <div>
+        <h2 id="upload-title">Tambah foto</h2>
+        <p id="upload-sub" class="muted"></p>
+      </div>
+      <button id="upload-close" class="icon-btn" type="button" aria-label="Tutup form">×</button>
+    </div>
+    <iframe id="upload-frame" title="Form upload foto" src="about:blank"></iframe>
+  </div>
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
