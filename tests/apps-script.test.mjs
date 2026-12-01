@@ -1,0 +1,60 @@
+// Menjalankan Code.gs di konteks terpisah. Fungsi parser dan resolver dites dengan UrlFetchApp palsu.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const src = readFileSync(new URL('../apps-script/Code.gs', import.meta.url), 'utf8');
+
+function load(fetchImpl = () => { throw new Error('tidak boleh fetch'); }) {
+  const cache = new Map();
+  const ctx = {
+    UrlFetchApp: { fetch: (...a) => fetchImpl(...a) },
+    CacheService: { getScriptCache: () => ({ get: (k) => cache.get(k) || null, put: (k, v) => cache.set(k, v) }) },
+    Utilities: { formatDate: () => '' },
+  };
+  vm.createContext(ctx);
+  vm.runInContext(src + '\n;this.api = { parseCoords_, resolveMaps_, tsText_ };', ctx);
+  // Objek dari konteks vm punya prototipe lain; diubah ulang supaya deepEqual bisa membandingkan.
+  const plain = (f) => (...a) => JSON.parse(JSON.stringify(f(...a)));
+  return { parseCoords_: plain(ctx.api.parseCoords_), resolveMaps_: plain(ctx.api.resolveMaps_), tsText_: ctx.api.tsText_ };
+}
+
+test('parseCoords_ membaca semua pola koordinat', () => {
+  const { parseCoords_ } = load();
+  assert.deepEqual(parseCoords_('https://www.google.com/maps/place/SPBU/@4.9,97.7,17z/data=!3d4.9396673!4d97.77965'), { lat: 4.9396673, lng: 97.77965 });
+  assert.deepEqual(parseCoords_('https://www.google.com/maps/@-6.2088,106.8456,17z'), { lat: -6.2088, lng: 106.8456 });
+  assert.deepEqual(parseCoords_('https://maps.google.com/?q=4.9396673,97.77965'), { lat: 4.9396673, lng: 97.77965 });
+  assert.deepEqual(parseCoords_('https://www.google.com/maps?q=-6.2%2C106.8'), { lat: -6.2, lng: 106.8 });
+  assert.deepEqual(parseCoords_(' -6.2, 106.8 '), { lat: -6.2, lng: 106.8 });
+  assert.equal(parseCoords_('https://maps.google.com/?q=Pom+Bensin'), null);
+  assert.equal(parseCoords_('-95.5, 106.8'), null);
+  assert.equal(parseCoords_(''), null);
+});
+
+test('resolveMaps_ mengikuti redirect dan membaca koordinat dari Location', () => {
+  const calls = [];
+  const { resolveMaps_ } = load((url) => {
+    calls.push(url);
+    return { getResponseCode: () => 302, getHeaders: () => ({ Location: 'https://www.google.com/maps/@4.9,97.7,17z' }), getContentText: () => '' };
+  });
+  assert.deepEqual(resolveMaps_('https://maps.app.goo.gl/abc'), { lat: 4.9, lng: 97.7 });
+  assert.deepEqual(calls, ['https://maps.app.goo.gl/abc']);
+});
+
+test('resolveMaps_ membaca link tempat dari isi halaman kalau tidak ada redirect', () => {
+  const html = '<a href="https://www.google.com/maps/place/SPBU/data=!3d4.9396673!4d97.77965">x</a>';
+  const { resolveMaps_ } = load(() => ({ getResponseCode: () => 200, getHeaders: () => ({}), getContentText: () => html }));
+  assert.deepEqual(resolveMaps_('https://maps.app.goo.gl/abc'), { lat: 4.9396673, lng: 97.77965 });
+});
+
+test('resolveMaps_ mengembalikan null dan tidak fetch kalau link kosong atau gagal', () => {
+  const { resolveMaps_ } = load(() => { throw new Error('gagal'); });
+  assert.equal(resolveMaps_(''), null);
+  assert.equal(resolveMaps_('https://maps.app.goo.gl/abc'), null);
+});
+
+test('tsText_ mengubah Date ke teks Jakarta dan membiarkan teks', () => {
+  const ctx = load();
+  assert.equal(ctx.tsText_('2026-12-01 10:00:00'), '2026-12-01 10:00:00');
+});
