@@ -38,3 +38,14 @@ test('input yang tidak bisa dibaca menghasilkan null', () => {
   assert.equal(parseMapsLink('https://maps.google.com/?q=Pom+Bensin+Tanoh'), null);
   assert.equal(parseMapsLink('-95.5, 106.8'), null); // lintang di luar -90..90
 });
+
+test('link pendek yang alamat akhirnya tanpa koordinat dibaca dari isi halaman', async () => {
+  const realFetch = globalThis.fetch;
+  const body = '<html><a href="https://www.google.com/maps/place/SPBU/data=!3d4.9396673!4d97.77965">x</a></html>';
+  globalThis.fetch = async () => ({ url: 'https://maps.app.goo.gl/abc', text: async () => body });
+  try {
+    assert.deepEqual(await parseMapsLinkResolved('https://maps.app.goo.gl/abc'), { lat: 4.9396673, lng: 97.77965 });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

@@ -10,17 +10,19 @@ test("safeUrl hanya menerima http dan https", () => {
   assert.equal(safeUrl(null), null);
 });
 
-test("normalizePoints membuang titik tanpa koordinat valid", () => {
+test("normalizePoints tetap menyimpan titik tanpa koordinat, dengan lat/lng null", () => {
   const out = normalizePoints([
     { titik: "A", lat: "-6.2", lng: 106.8, areas: { pra_ops: ["https://x/1.jpg", "javascript:x"] } },
     { titik: "B", lat: null, lng: 106.8 },
     { titik: "C", lat: 200, lng: 10 },
     null,
   ]);
-  assert.equal(out.length, 1);
+  assert.equal(out.length, 3);
   assert.equal(out[0].lat, -6.2);
   assert.deepEqual(out[0].areas.pra_ops, ["https://x/1.jpg"]);
   assert.deepEqual(out[0].areas.tenda, []);
+  assert.equal(out[1].lat, null);
+  assert.equal(out[2].lat, null);
   assert.equal(normalizePoints("bukan array").length, 0);
 });
 

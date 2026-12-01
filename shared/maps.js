@@ -6,7 +6,12 @@ export async function parseMapsLinkResolved(input) {
   if (direct || !/^https?:\/\/maps\.app\.goo\.gl\//i.test(input.trim())) return direct;
   try {
     const res = await fetch(input.trim(), { redirect: 'follow' });
-    return parseMapsLink(res.url);
+    const fromUrl = parseMapsLink(res.url);
+    if (fromUrl) return fromUrl;
+    // Kalau alamat akhir tidak memuat koordinat, cari link tempat di isi halaman.
+    const html = await res.text();
+    const m = html.match(/https:\/\/www\.google\.com\/maps\/place\/[^"'\s<>\\]+/);
+    return m ? parseMapsLink(m[0]) : null;
   } catch {
     return null;
   }
