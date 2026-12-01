@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizePoints, safeUrl, pageOf, completeness, hasPhotosIn, sortPoints, searchPoints, uploadUrl, pointLabel, findPoint, CATEGORIES } from "../js/core.js";
+import { normalizePoints, safeUrl, pageOf, completeness, hasPhotosIn, sortPoints, searchPoints, spbuUrl, spbuFromSearch, findSpbu, pointLabel, findPoint, CATEGORIES } from "../js/core.js";
 
 test("safeUrl hanya menerima http dan https", () => {
   assert.equal(safeUrl("https://a.id/x.jpg"), "https://a.id/x.jpg");
@@ -50,9 +50,9 @@ test("normalizePoints menandai foto Diterima dan Menunggu dari objek { url, stat
   ]);
 });
 
-test("pageOf membagi 6 per halaman dan menjepit nomor halaman", () => {
-  const items = Array.from({ length: 13 }, (_, i) => i);
-  assert.equal(pageOf(items, 1).items.length, 6);
+test("pageOf membagi 12 per halaman dan menjepit nomor halaman", () => {
+  const items = Array.from({ length: 25 }, (_, i) => i);
+  assert.equal(pageOf(items, 1).items.length, 12);
   assert.equal(pageOf(items, 3).items.length, 1);
   assert.equal(pageOf(items, 3).pages, 3);
   assert.equal(pageOf(items, 99).page, 3);
@@ -98,10 +98,17 @@ test("searchPoints mencari semua kata di modular dan titik, tanpa huruf besar/ke
   assert.equal(searchPoints(list, "RIAU").length, 1);
 });
 
-test("uploadUrl mengunci lokasi hanya kalau modular dan titik ada", () => {
-  assert.equal(uploadUrl(null), "/form/?embed=1");
-  assert.equal(uploadUrl({ modular: "Sumut 1", titik: "KM 41" }), "/form/?embed=1&modular=Sumut+1&titik=KM+41");
-  assert.equal(uploadUrl({ modular: "Sumut 1" }), "/form/?embed=1");
+test("spbuUrl dan spbuFromSearch saling cocok, dan findSpbu mencocokkan titik dan modular tanpa huruf besar/kecil", () => {
+  const p = { modular: "Sumut 1", titik: "KM 41 B" };
+  const url = spbuUrl(p);
+  assert.equal(url, "/?spbu=KM+41+B&modular=Sumut+1");
+  assert.deepEqual(spbuFromSearch(url.slice(1)), { titik: "KM 41 B", modular: "Sumut 1" });
+  assert.equal(spbuFromSearch("?modular=Sumut+1"), null);
+  const list = [{ modular: "Riau 1", titik: "KM 41 B" }, p];
+  assert.equal(findSpbu(list, { titik: "km 41 b", modular: "SUMUT 1" }), p);
+  assert.equal(findSpbu(list, { titik: "KM 41 B", modular: "" }), list[0]);
+  assert.equal(findSpbu(list, { titik: "KM 99", modular: "" }), null);
+  assert.equal(findSpbu(list, null), null);
 });
 
 test("findPoint: label persis dulu, lalu cocok sebagian di Lokasi Modular atau Titik", () => {

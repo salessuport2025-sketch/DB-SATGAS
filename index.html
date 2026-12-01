@@ -104,6 +104,7 @@
 <aside id="panel" class="panel" hidden aria-labelledby="panel-title">
   <div class="panel-head">
     <div class="panel-titles">
+      <button id="panel-back" class="back-btn" type="button">← Kembali</button>
       <p id="panel-sub" class="eyebrow"></p>
       <h2 id="panel-title"></h2>
       <p id="panel-meta" class="muted"></p>
@@ -111,6 +112,7 @@
       <a id="panel-maps" class="maps-link" target="_blank" rel="noopener" hidden>Buka di Google Maps ↗</a>
     </div>
     <div class="panel-actions">
+      <a id="panel-newtab" class="btn btn-outline btn-sm" target="_blank" rel="noopener">Buka di tab baru</a>
       <button id="panel-add" class="btn btn-primary btn-sm" type="button">Tambah dokumentasi</button>
       <button id="close" class="icon-btn" type="button" aria-label="Tutup panel">×</button>
     </div>
@@ -154,7 +156,7 @@
       </div>
       <button id="upload-close" class="icon-btn" type="button" aria-label="Tutup form">×</button>
     </div>
-    <iframe id="upload-frame" title="Form tambah dokumentasi" src="about:blank"></iframe>
+    <div id="upload-body" class="upload-body"></div>
   </div>
 </div>
 

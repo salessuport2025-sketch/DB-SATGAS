@@ -1,5 +1,6 @@
 import {
   CATEGORIES, normalizePoints, pageOf, completeness, searchPoints, sortPoints, pointLabel, findPoint,
+  spbuUrl, spbuFromSearch, findSpbu,
 } from "./core.js";
 import { openUpload, closeUpload, isUploadOpen } from "./upload.js";
 import { openLogin, closeLogin, isLoginOpen, bindLoginForm } from "./login.js";
@@ -9,7 +10,11 @@ const $ = (id) => document.getElementById(id);
 // Warna penanda sama dengan token --red, --blue, dan --green di style.css.
 const LEVEL_COLOR = { none: "#ed1c24", partial: "#0054a6", full: "#00a651" };
 const LEVEL_CHIP = { none: "red", partial: "blue", full: "green" };
-const R_NORMAL = 8, R_HOVER = 11, R_SELECTED = 9;
+const R_NORMAL = 8, R_HOVER = 11, R_SELECTED = 10;
+
+// Tautan satu SPBU (/?spbu=...&modular=...): halaman penuh yang hanya berisi titik itu.
+const SPBU_REF = spbuFromSearch(location.search);
+if (SPBU_REF) document.body.classList.add("single");
 
 const state = {
   points: [], sorted: [], loaded: false, fitted: false,
@@ -48,10 +53,10 @@ function infoLines(p) {
     el("dt", { textContent: "Tenda" }), el("dd", {}, badge(p.jumlahTenda)));
 }
 
-// Isi popup di peta: nama titik, info WS, dan tombol untuk membuka kartu.
+// Isi popup saat lingkaran diklik: nama titik, info WS, dan "Lihat Detail" untuk membuka panel.
 function popupFor(p) {
-  const btn = el("button", { type: "button", className: "pop-btn", textContent: "Lihat dokumentasi" });
-  btn.addEventListener("click", () => focusPoint(p));
+  const btn = el("button", { type: "button", className: "pop-btn", textContent: "Lihat Detail" });
+  btn.addEventListener("click", () => { map.closePopup(); showDetail(p); });
   return el("div", { className: "popup" },
     el("strong", { textContent: p.titik || "(tanpa nama)" }),
     infoLines(p),
@@ -66,9 +71,15 @@ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
 }).addTo(map);
 
 const markers = L.layerGroup().addTo(map);
-const markerByKey = new Map();
-// Lingkaran sorot untuk SPBU yang dipilih. Tidak bisa diklik, jadi tidak menghalangi penanda.
-const halo = L.circleMarker([0, 0], { radius: 16, color: "#0054a6", weight: 3, fill: false, interactive: false });
+// Satu lingkaran per titik. Yang dipilih digambar dari lingkaran itu sendiri (bukan lapisan terpisah),
+// jadi selalu tepat di tengah.
+const markerByKey = new Map(); // key -> { m, p }
+
+function paint(m, p) {
+  const sel = isSame(p, state.selected);
+  m.setRadius(sel ? R_SELECTED : R_NORMAL);
+  m.setStyle({ color: sel ? "#0054a6" : "#ffffff", weight: sel ? 3 : 2 });
+}
 
 function markerFor(p) {
   const { level } = completeness(p);
@@ -76,10 +87,10 @@ function markerFor(p) {
     radius: R_NORMAL, color: "#ffffff", weight: 2, fillColor: LEVEL_COLOR[level], fillOpacity: 1,
   });
   m.bindTooltip(p.titik || "(tanpa nama)", { direction: "top", offset: [0, -10], className: "titik-tip" });
-  m.bindPopup(popupFor(p), { offset: [0, -6], closeButton: true });
-  m.on("click", () => focusPoint(p));
+  // Klik lingkaran hanya membuka popup legenda. Panel kanan dan zoom baru terjadi lewat "Lihat Detail".
+  m.bindPopup(popupFor(p), { offset: [0, -R_NORMAL], closeButton: true, minWidth: 320, maxWidth: 340 });
   m.on("mouseover", () => { m.setRadius(R_HOVER); m.bringToFront(); });
-  m.on("mouseout", () => m.setRadius(isSame(p, state.selected) ? R_SELECTED : R_NORMAL));
+  m.on("mouseout", () => paint(m, p));
   return m;
 }
 
@@ -89,7 +100,7 @@ function renderMap() {
   const located = state.points.filter(hasCoords);
   for (const p of located) {
     const m = markerFor(p);
-    markerByKey.set(keyOf(p), m);
+    markerByKey.set(keyOf(p), { m, p });
     m.addTo(markers);
   }
   const missing = state.points.length - located.length;
@@ -98,18 +109,11 @@ function renderMap() {
   refreshHighlight();
 }
 
-// Sorot SPBU terpilih: lingkaran biru di sekeliling penanda, penanda sedikit lebih besar.
+// Sorot SPBU terpilih: lingkaran lebih besar dengan garis biru, digambar pada lingkaran itu sendiri.
 function refreshHighlight() {
-  const p = state.selected;
-  const selKey = p ? keyOf(p) : null;
-  for (const [key, m] of markerByKey) m.setRadius(key === selKey ? R_SELECTED : R_NORMAL);
-  if (p && hasCoords(p)) {
-    halo.setLatLng([p.lat, p.lng]);
-    if (!map.hasLayer(halo)) halo.addTo(map);
-    markerByKey.get(keyOf(p))?.bringToFront();
-  } else if (map.hasLayer(halo)) {
-    halo.remove();
-  }
+  for (const { m, p } of markerByKey.values()) paint(m, p);
+  const sel = state.selected && markerByKey.get(keyOf(state.selected));
+  if (sel) sel.m.bringToFront();
 }
 
 // ---------- KPI ----------
@@ -175,8 +179,11 @@ function recapItem(p, no) {
     segments(p),
     el("span", { className: `chip chip-${LEVEL_CHIP[level]}`, textContent: `${filled}/${total}` }));
   btn.addEventListener("click", () => focusPoint(p));
-  btn.addEventListener("mouseenter", () => markerByKey.get(keyOf(p))?.setRadius(R_HOVER));
-  btn.addEventListener("mouseleave", () => markerByKey.get(keyOf(p))?.setRadius(isSame(p, state.selected) ? R_SELECTED : R_NORMAL));
+  btn.addEventListener("mouseenter", () => markerByKey.get(keyOf(p))?.m.setRadius(R_HOVER));
+  btn.addEventListener("mouseleave", () => {
+    const hit = markerByKey.get(keyOf(p));
+    if (hit) paint(hit.m, hit.p);
+  });
   return el("li", {}, btn);
 }
 
@@ -204,10 +211,20 @@ function renderRecap() {
   $("tnext").disabled = page >= pages;
 }
 
-// ---------- Pilih SPBU (dari pencarian, rekap, atau lingkaran peta) ----------
+// ---------- Pilih SPBU ----------
+// Dari pencarian dan rekap: terbang ke titik (zoom minimal 14) lalu buka panel.
 function focusPoint(p) {
   state.selected = p;
   if (hasCoords(p)) map.flyTo([p.lat, p.lng], Math.max(map.getZoom(), 14), { duration: 0.6 });
+  openPanel(p);
+  refreshHighlight();
+  renderRecap();
+}
+
+// Dari lingkaran di peta, setelah "Lihat Detail": tidak mengubah zoom, hanya memusatkan titik.
+function showDetail(p) {
+  state.selected = p;
+  if (hasCoords(p)) map.panTo([p.lat, p.lng], { animate: true, duration: 0.4 });
   openPanel(p);
   refreshHighlight();
   renderRecap();
@@ -225,8 +242,31 @@ function openPanel(p) {
   const link = $("panel-maps");
   link.hidden = !p.maps;
   if (p.maps) link.href = p.maps;
+  const tab = $("panel-newtab");
+  tab.hidden = false;
+  tab.href = spbuUrl(p);
+  $("panel-add").hidden = false;
   $("panel").hidden = false;
   renderPanel();
+}
+
+// Panel untuk tautan satu SPBU yang tidak cocok dengan titik mana pun.
+function showMissing() {
+  $("panel").hidden = false;
+  $("panel-sub").textContent = "";
+  $("panel-title").textContent = "SPBU tidak ditemukan";
+  $("panel-meta").textContent = "Tautan ini tidak cocok dengan titik mana pun. Kembali ke daftar untuk memilih SPBU.";
+  $("panel-info").replaceChildren();
+  $("panel-maps").hidden = true;
+  $("panel-newtab").hidden = true;
+  $("panel-add").hidden = true;
+  $("cat-rows").replaceChildren();
+  $("grid-title").textContent = "";
+  $("count").textContent = "";
+  $("grid").replaceChildren();
+  $("pageinfo").textContent = "";
+  $("prev").disabled = true;
+  $("next").disabled = true;
 }
 
 function closePanel() {
@@ -235,6 +275,12 @@ function closePanel() {
   state.selected = null;
   refreshHighlight();
   renderRecap();
+}
+
+// "← Kembali": di tautan satu SPBU kembali ke daftar lengkap, di peta cukup menutup panel.
+function backFromPanel() {
+  if (SPBU_REF) location.assign("/");
+  else closePanel();
 }
 
 function selectCat(key) {
@@ -275,7 +321,11 @@ function renderPanel() {
 
   const grid = $("grid");
   grid.replaceChildren();
-  if (!urls.length) grid.append(el("p", { className: "empty", textContent: "Belum ada dokumentasi di kategori ini." }));
+  if (!urls.length) {
+    // Kalau SPBU sama sekali belum punya foto, tulis itu. Kalau hanya kategori ini yang kosong, tulis kategorinya.
+    const text = totalPhotos(p) ? "Kategori ini belum ada dokumentasi." : "SPBU belum ada dokumentasi";
+    grid.append(el("p", { className: "empty", textContent: text }));
+  }
   const label = categoryLabel(state.cat);
   items.forEach((f, i) => {
     const img = el("img", { src: f.url, alt: `${label} ${i + 1}`, loading: "lazy" });
@@ -338,8 +388,15 @@ async function loadPoints() {
     renderRecap();
     renderFinderOptions();
 
+    // Tautan satu SPBU: langsung buka kartu titik itu saja.
+    if (SPBU_REF && !state.point) {
+      const p = findSpbu(state.points, SPBU_REF);
+      if (p) openPanel(p);
+      else showMissing();
+    }
+
     const plotted = state.points.filter(hasCoords);
-    if (!state.fitted && plotted.length) {
+    if (!SPBU_REF && !state.fitted && plotted.length) {
       map.fitBounds(plotted.map((p) => [p.lat, p.lng]), { padding: [40, 40], maxZoom: 12 });
       state.fitted = true;
     }
@@ -359,6 +416,7 @@ $("tnext").addEventListener("click", () => { state.recapPage++; renderRecap(); }
 $("prev").addEventListener("click", () => { state.page--; renderPanel(); });
 $("next").addEventListener("click", () => { state.page++; renderPanel(); });
 $("close").addEventListener("click", closePanel);
+$("panel-back").addEventListener("click", backFromPanel);
 
 $("lb-close").addEventListener("click", closeLb);
 $("lb-prev").addEventListener("click", () => { state.lb--; showLb(); });
@@ -376,7 +434,7 @@ $("panel-add").addEventListener("click", () => {
   if (p) openUpload({ modular: p.modular, titik: p.titik }, { onChange: loadPoints });
 });
 
-// Escape menutup lapisan paling atas: lightbox, lalu popup tambah dokumentasi, lalu kartu.
+// Escape menutup lapisan paling atas: lightbox, login, popup tambah dokumentasi, lalu kartu.
 document.addEventListener("keydown", (e) => {
   if (!$("lb").hidden) {
     if (e.key === "Escape") closeLb();
@@ -386,7 +444,7 @@ document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") closeLogin();
   } else if (isUploadOpen()) {
     if (e.key === "Escape") closeUpload();
-  } else if (!$("panel").hidden && e.key === "Escape") {
+  } else if (!$("panel").hidden && e.key === "Escape" && !SPBU_REF) {
     closePanel();
   }
 });

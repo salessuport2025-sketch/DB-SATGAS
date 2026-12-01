@@ -9,7 +9,7 @@ export const CATEGORIES = [
   ["equipment", "Equipment Pendukung"],
 ];
 
-export const PAGE_SIZE = 6; // satu halaman foto = grid 2 x 3
+export const PAGE_SIZE = 12; // satu halaman foto = thumbnail kecil, 3 baris di kartu SPBU
 
 // Hanya terima link http(s). Selain itu dianggap kosong (cegah javascript: dan data: aneh).
 // base dipakai untuk path relatif (mock lokal); API asli memberi URL https penuh.
@@ -110,14 +110,26 @@ export function searchPoints(points, query) {
   });
 }
 
-// Alamat form upload untuk popup dashboard. Lokasi hanya dikunci kalau modular dan titik ada.
-export function uploadUrl(loc) {
-  const params = new URLSearchParams({ embed: "1" });
-  if (loc?.modular && loc?.titik) {
-    params.set("modular", loc.modular);
-    params.set("titik", loc.titik);
-  }
-  return `/form/?${params.toString()}`;
+// Tautan satu SPBU: halaman penuh yang hanya berisi titik itu. Dibuka dari tombol "Buka di tab baru".
+export function spbuUrl(p) {
+  return `/?${new URLSearchParams({ spbu: p.titik || "", modular: p.modular || "" }).toString()}`;
+}
+
+// Baca tautan satu SPBU dari alamat halaman. Null kalau bukan tautan satu SPBU.
+export function spbuFromSearch(search) {
+  const params = new URLSearchParams(search);
+  const titik = (params.get("spbu") || "").trim();
+  if (!titik) return null;
+  return { titik, modular: (params.get("modular") || "").trim() };
+}
+
+// Cari titik dari tautan satu SPBU. Titik dan Lokasi Modular dicocokkan tanpa huruf besar/kecil; modular boleh kosong.
+export function findSpbu(points, ref) {
+  if (!ref) return null;
+  const titik = ref.titik.toLowerCase();
+  const modular = ref.modular.toLowerCase();
+  return points.find((p) => (p.titik || "").toLowerCase() === titik
+    && (!modular || (p.modular || "").toLowerCase() === modular)) ?? null;
 }
 
 // Label satu titik untuk kotak pencarian: "Titik · Lokasi Modular".
