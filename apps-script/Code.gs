@@ -13,13 +13,15 @@ var CATEGORIES = ['pra_ops', 'modular', 'tenda', 'istirahat', 'branding', 'equip
 // Label kategori seperti di respons Google Form (Foto 1 - Pra Ops, dst).
 var CATEGORY_LABELS = { pra_ops: 'Pra Ops', modular: 'Modular', tenda: 'Tenda Kemasan', istirahat: 'Tempat Istirahat',
   branding: 'Branding & Signed', equipment: 'Equipment Pendukung' };
-// Layout sheet response: A Timestamp, B Lokasi Modular Satgas, C Titik Satgas, D-I Foto 1-6 (link Drive),
-// J Uploader, K ID, L-Q Status per kategori (L-Q sama seperti sebelumnya, dipakai adminAccept_).
-var RESPONSE_HEADER = ['Timestamp', 'Lokasi Modular Satgas', 'Titik Satgas']
+// Layout sheet response, mengikuti respons Google Form: Timestamp, Lokasi Modular Satgas, Gmaps Titik Satgas (link Maps
+// dari WS kolom J, hanya dibaca), Titik Satgas, Foto 1-6 (link file Drive; satu sel bisa berisi beberapa link dipisah
+// baris baru), Uploader, ID, lalu Status per kategori (dipakai adminAccept_).
+var RESPONSE_HEADER = ['Timestamp', 'Lokasi Modular Satgas', 'Gmaps Titik Satgas', 'Titik Satgas']
   .concat(CATEGORIES.map(function (c, i) { return 'Foto ' + (i + 1) + ' - ' + CATEGORY_LABELS[c]; }))
   .concat(['Uploader', 'ID'])
   .concat(CATEGORIES.map(function (c) { return 'Status ' + CATEGORY_LABELS[c]; }));
 var MAX_PHOTO_CHARS = 12 * 1024 * 1024;
+var MAX_PHOTOS_PER_KATEGORI = 5;
 var TZ = 'Asia/Jakarta';
 
 function doPost(e) {
@@ -107,28 +109,39 @@ function submit_(p) {
   var titik = need_(p.titik, 'titik');
   var uploader = need_(p.uploader, 'uploader');
   var photos = p.photos || {};
-  var ada = CATEGORIES.filter(function (c) { return str_(photos[c]); });
-  if (!ada.length) throw httpError_(400, 'minimal satu foto');
+  // Tiap kategori menerima satu foto (string base64) atau beberapa (array). Setiap foto disimpan sebagai file Drive sendiri.
+  var fotos = {};
+  CATEGORIES.forEach(function (c) {
+    var list = [].concat(photos[c] || []).map(function (x) { return str_(x); }).filter(Boolean);
+    if (list.length > MAX_PHOTOS_PER_KATEGORI) throw httpError_(400, 'maksimal ' + MAX_PHOTOS_PER_KATEGORI + ' foto per kategori');
+    if (list.length) fotos[c] = list;
+  });
+  if (!Object.keys(fotos).length) throw httpError_(400, 'minimal satu foto');
 
   var now = new Date();
   var stamp = Utilities.formatDate(now, TZ, 'yyyy-MM-dd_HHmm');
-  var nama = titik.replace(/[\\\/]/g, '-') + '_' + stamp + '.jpg';
+  var nama = titik.replace(/[\\\/]/g, '-') + '_' + stamp;
 
-  // Simpan semua foto dulu. Baris Sheet ditulis setelah semua berhasil.
+  // Simpan semua foto dulu. Baris Sheet ditulis setelah semua berhasil. Beberapa foto dalam satu kategori
+  // masuk ke satu sel, dipisah baris baru (seperti respons Google Form).
   var links = CATEGORIES.map(function (c) {
-    if (ada.indexOf(c) < 0) return '';
-    var b64 = str_(photos[c]).replace(/^data:image\/\w+;base64,/, '');
-    if (b64.length > MAX_PHOTO_CHARS) throw httpError_(413, 'foto ' + c + ' terlalu besar');
-    var blob = Utilities.newBlob(Utilities.base64Decode(b64), 'image/jpeg', nama);
-    return folder_(c).createFile(blob).getUrl();
+    if (!fotos[c]) return '';
+    return fotos[c].map(function (raw, i) {
+      var b64 = raw.replace(/^data:image\/\w+;base64,/, '');
+      if (b64.length > MAX_PHOTO_CHARS) throw httpError_(413, 'foto ' + c + ' terlalu besar');
+      var suffix = fotos[c].length > 1 ? '_' + (i + 1) : '';
+      var blob = Utilities.newBlob(Utilities.base64Decode(b64), 'image/jpeg', nama + suffix + '.jpg');
+      return folder_(c).createFile(blob).getUrl();
+    }).join('\n');
   });
 
   var id = Utilities.getUuid();
+  var gmaps = mapsIndex_(readLocations_())[locKey_(modular, titik)] || ''; // kolom Gmaps: hanya dibaca dari WS
   var sh = responseSheet_();
   var width = Math.max(sh.getLastColumn(), RESPONSE_HEADER.length);
   // Apostrof di depan supaya Sheets menyimpan teks, bukan Date. Kolom diisi lewat nama header.
   var row = rowFor_(layoutOf_(sh), width, {
-    timestamp: "'" + Utilities.formatDate(now, TZ, 'yyyy-MM-dd HH:mm:ss'), modular: modular, titik: titik,
+    timestamp: "'" + Utilities.formatDate(now, TZ, 'yyyy-MM-dd HH:mm:ss'), modular: modular, titik: titik, gmaps: gmaps,
     uploader: uploader, id: id, links: links });
   sh.getRange(sh.getLastRow() + 1, 1, 1, width).setValues([row]);
   return { id: id };
@@ -175,9 +188,10 @@ function adminSubmissions_(p) {
   readResponses_().forEach(function (o) {
     if (modular && o.modular !== modular) return;
     cats.forEach(function (c) {
-      if (!o.links[c]) return;
-      out.push({ id: o.id, created_at: isoTime_(o.timestamp), modular: o.modular, titik: o.titik, uploader: o.uploader,
-        kategori: c, foto_url: o.links[c], status: o.status[c] });
+      linksOf_(o.links[c]).forEach(function (link) {
+        out.push({ id: o.id, created_at: isoTime_(o.timestamp), modular: o.modular, titik: o.titik, uploader: o.uploader,
+          kategori: c, foto_url: link, status: o.status[c] });
+      });
     });
   });
   return out;
@@ -216,8 +230,11 @@ function publicPoints_() {
     var rows = (groups[k] || []).sort(function (a, b) { return a.timestamp < b.timestamp ? 1 : -1; });
     var areas = {};
     CATEGORIES.forEach(function (c) {
-      var foto = rows.filter(function (o) { return o.links[c]; }).map(function (o) {
-        return { url: thumb_(o.links[c], 'w1000'), status: o.status[c] === 'diterima' ? 'diterima' : 'menunggu' };
+      var foto = [];
+      rows.forEach(function (o) {
+        linksOf_(o.links[c]).forEach(function (link) {
+          foto.push({ url: thumb_(link, 'w1000'), status: o.status[c] === 'diterima' ? 'diterima' : 'menunggu' });
+        });
       });
       // selalu 6 kunci, array kosong kalau belum ada foto
       areas[c] = foto.filter(function (f) { return f.status === 'diterima'; })
@@ -247,7 +264,7 @@ function uniqueLocs_(locs) {
 
 // ---------- Sheet response ----------
 
-// Kolom sheet response: A Timestamp, B Lokasi Modular, C Titik, D-I Foto 1-6 (link Drive), J Uploader, K ID, L-Q status.
+// Kolom sheet response: A Timestamp, B Lokasi Modular, C Gmaps, D Titik, E-J Foto 1-6 (link Drive), K Uploader, L ID, M-R status.
 // Sheet lama (A berisi id) dipindah ke layout ini sekali saja. Baris dan foto tidak dihapus.
 function responseSheet_() {
   var sh = SpreadsheetApp.openById(prop_('RESPONSE_SHEET_ID')).getSheetByName('response');
@@ -264,7 +281,7 @@ function normHead_(v) {
 }
 
 function legacyLayout_() {
-  return { named: false, id: 0, timestamp: 1, modular: 2, titik: 3, uploader: 4,
+  return { named: false, id: 0, timestamp: 1, modular: 2, gmaps: -1, titik: 3, uploader: 4,
     photo: [5, 6, 7, 8, 9, 10], status: [11, 12, 13, 14, 15, 16], missing: [] };
 }
 
@@ -275,7 +292,7 @@ function layoutFrom_(header) {
   if (at('Titik Satgas') < 0 || at('Lokasi Modular Satgas') < 0) return legacyLayout_();
   return {
     named: true,
-    timestamp: at('Timestamp'), modular: at('Lokasi Modular Satgas'), titik: at('Titik Satgas'),
+    timestamp: at('Timestamp'), modular: at('Lokasi Modular Satgas'), gmaps: at('Gmaps Titik Satgas'), titik: at('Titik Satgas'),
     uploader: at('Uploader'), id: at('ID'),
     photo: CATEGORIES.map(function (c, i) { return at('Foto ' + (i + 1) + ' - ' + CATEGORY_LABELS[c]); }),
     status: CATEGORIES.map(function (c) { return at('Status ' + CATEGORY_LABELS[c]); }),
@@ -295,6 +312,7 @@ function rowFor_(lay, width, v) {
   var put = function (idx, val) { if (idx >= 0) row[idx] = val; };
   put(lay.timestamp, v.timestamp);
   put(lay.modular, v.modular);
+  put(lay.gmaps, v.gmaps || '');
   put(lay.titik, v.titik);
   put(lay.uploader, v.uploader);
   put(lay.id, v.id);
@@ -302,8 +320,8 @@ function rowFor_(lay, width, v) {
   return row;
 }
 
-// Format resmi: kolom header yang belum ada ditambahkan di kanan. Sel yang sudah ada tidak diubah
-// dan tidak ada baris yang digeser. Sheet format lama tidak disentuh.
+// Format resmi: kolom header yang belum ada ditambahkan. Kolom Gmaps disisipkan tepat sesudah Lokasi Modular, lalu diisi
+// dari WS untuk baris yang titiknya cocok. Data di kanannya ikut bergeser, tidak ada yang tertimpa. Sheet format lama tidak disentuh.
 function ensureResponseLayout_(sh) {
   if (sh.getLastRow() === 0) { sh.appendRow(RESPONSE_HEADER); return; }
   var lay0 = layoutOf_(sh);
@@ -313,11 +331,40 @@ function ensureResponseLayout_(sh) {
   try {
     var lay = layoutOf_(sh);
     if (!lay.named || !lay.missing.length) return; // sudah diperbaiki proses lain
-    var last = sh.getLastColumn();
-    sh.getRange(1, last + 1, 1, lay.missing.length).setValues([lay.missing]);
+    if (lay.missing.indexOf('Gmaps Titik Satgas') >= 0) insertGmapsColumn_(sh, lay);
+    var lay2 = layoutOf_(sh);
+    if (lay2.missing.length) {
+      var last = sh.getLastColumn();
+      sh.getRange(1, last + 1, 1, lay2.missing.length).setValues([lay2.missing]);
+    }
   } finally {
     lock.releaseLock();
   }
+}
+
+// Sisipkan kolom Gmaps tepat di kanan Lokasi Modular, lalu isi dengan link Maps dari WS (kolom J) untuk baris yang cocok.
+function insertGmapsColumn_(sh, lay) {
+  sh.insertColumnAfter(lay.modular + 1);
+  sh.getRange(1, lay.modular + 2, 1, 1).setValues([['Gmaps Titik Satgas']]);
+  var lay2 = layoutOf_(sh);
+  var n = sh.getLastRow();
+  if (n < 2) return;
+  var idx = mapsIndex_(readLocations_());
+  var width = Math.max(sh.getLastColumn(), RESPONSE_HEADER.length);
+  var vals = sh.getRange(2, 1, n - 1, width).getValues().map(function (r) {
+    return [idx[locKey_(r[lay2.modular], r[lay2.titik])] || ''];
+  });
+  sh.getRange(2, lay2.gmaps + 1, n - 1, 1).setValues(vals);
+}
+
+// Peta kunci titik -> link Maps dari daftar WS. Yang dipakai link pertama yang tidak kosong.
+function mapsIndex_(locs) {
+  var idx = {};
+  locs.forEach(function (l) {
+    var k = locKey_(l.modular, l.titik);
+    if (l.maps && !idx[k]) idx[k] = l.maps;
+  });
+  return idx;
 }
 
 // CacheService menolak kunci lebih dari 250 karakter, sedangkan link Maps bisa lebih panjang.
@@ -742,10 +789,19 @@ function runCoordsReport() {
 
 // ---------- Utilitas ----------
 
+// Klien menampilkan satu foto per kategori, yaitu yang pertama kalau satu sel berisi beberapa link.
 function thumbs_(links, sz) {
   var out = {};
-  CATEGORIES.forEach(function (c) { if (links[c]) out[c] = thumb_(links[c], sz); });
+  CATEGORIES.forEach(function (c) {
+    var first = linksOf_(links[c])[0];
+    if (first) out[c] = thumb_(first, sz);
+  });
   return out;
+}
+
+// Isi sel foto: satu link, atau beberapa link dipisah baris baru. Hasilnya daftar link tanpa spasi di ujung.
+function linksOf_(s) {
+  return String(s || '').split(/\r?\n/).map(str_).filter(Boolean);
 }
 
 // Link Drive (open?id=ID atau /d/ID/) jadi URL thumbnail. Hanya jalan kalau file bisa dilihat publik.

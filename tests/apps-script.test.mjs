@@ -297,6 +297,7 @@ function fakeSheet(rows) {
       }),
     }),
     appendRow: (row) => data.push(row.map(clean)),
+    insertColumnAfter: (pos) => data.forEach((r) => { while (r.length < pos) r.push(''); r.splice(pos, 0, ''); }),
   };
 }
 
@@ -305,6 +306,7 @@ function loadSheetCtx(sheet, extra = {}) {
   ctx.SpreadsheetApp = { openById: () => ({ getSheetByName: (n) => (n === 'response' ? sheet : null) }) };
   ctx.PropertiesService = { getScriptProperties: () => ({ getProperty: () => 'RSID' }) };
   ctx.LockService = { getScriptLock: () => ({ waitLock: () => {}, releaseLock: () => {} }) };
+  ctx.readLocations_ = () => []; // default: tidak ada titik di WS (kolom Gmaps kosong)
   Object.assign(ctx, extra);
   return ctx;
 }
@@ -321,13 +323,13 @@ test('submit_ menulis baris seperti respons Google Form dan membuat header kalau
   });
   assert.deepEqual(plain(ctx.submit_({ modular: 'Modular A', titik: 'KM 1', uploader: 'up-1', photos: { pra_ops: 'AAAA', modular: 'BBBB' } })), { id: 'uuid-1' });
   assert.deepEqual(plain(sheet.data[0]), [
-    'Timestamp', 'Lokasi Modular Satgas', 'Titik Satgas',
+    'Timestamp', 'Lokasi Modular Satgas', 'Gmaps Titik Satgas', 'Titik Satgas',
     'Foto 1 - Pra Ops', 'Foto 2 - Modular', 'Foto 3 - Tenda Kemasan', 'Foto 4 - Tempat Istirahat', 'Foto 5 - Branding & Signed', 'Foto 6 - Equipment Pendukung',
     'Uploader', 'ID',
     'Status Pra Ops', 'Status Modular', 'Status Tenda Kemasan', 'Status Tempat Istirahat', 'Status Branding & Signed', 'Status Equipment Pendukung',
   ]);
   assert.deepEqual(plain(sheet.data[1]), [
-    '2026-12-01 10:00:00', 'Modular A', 'KM 1',
+    '2026-12-01 10:00:00', 'Modular A', '', 'KM 1',
     'https://drive.google.com/open?id=F1', 'https://drive.google.com/open?id=F2', '', '', '', '',
     'up-1', 'uuid-1', '', '', '', '', '', '',
   ]);
@@ -361,7 +363,7 @@ test('sheet format lama dibaca lewat posisi dan tidak ditulis ulang', () => {
 });
 
 test('header dibaca lewat nama, jadi urutan kolom dan kapitalisasi boleh beda', () => {
-  const header = ['Uploader', 'Catatan', 'ID', 'Titik Satgas', 'Status Pra Ops', 'Foto 1 - Pra Ops', 'Timestamp', 'lokasi  modular satgas',
+  const header = ['Uploader', 'Catatan', 'ID', 'Titik Satgas', 'Status Pra Ops', 'Foto 1 - Pra Ops', 'Timestamp', 'lokasi  modular satgas', 'Gmaps Titik Satgas',
     'Foto 2 - Modular', 'Status Modular', 'Foto 3 - Tenda Kemasan', 'Status Tenda Kemasan', 'Foto 4 - Tempat Istirahat', 'Status Tempat Istirahat',
     'Foto 5 - Branding & Signed', 'Status Branding & Signed', 'Foto 6 - Equipment Pendukung', 'Status Equipment Pendukung'];
   const at = (name) => header.findIndex((h) => h.replace(/\s+/g, ' ').toLowerCase() === name.toLowerCase());
@@ -397,20 +399,66 @@ test('header dibaca lewat nama, jadi urutan kolom dan kapitalisasi boleh beda', 
   assert.deepEqual(plain(sheet2.data[1]), expected);
 });
 
-test('header yang belum lengkap ditambah di kanan, sel yang sudah ada tidak berubah', () => {
+test('header yang belum lengkap: Gmaps disisipkan sesudah Lokasi Modular, sel yang sudah ada bergeser dan tidak tertimpa', () => {
   const sheet = fakeSheet([
     ['Timestamp', 'Lokasi Modular Satgas', 'Titik Satgas', 'Uploader', 'ID'],
     ['2026-11-30 09:00:00', 'Modular A', 'KM 1', 'up-1', 'id-1'],
   ]);
   const ctx = loadSheetCtx(sheet);
+  ctx.readLocations_ = () => [{ modular: 'Modular A', titik: 'KM 1', maps: 'https://maps.app.goo.gl/k1' }];
   const rows = plain(ctx.readResponses_());
   assert.equal(rows.length, 1);
   assert.equal(rows[0].titik, 'KM 1');
   assert.equal(rows[0].links.pra_ops, '');
-  assert.deepEqual(plain(sheet.data[0].slice(0, 5)), ['Timestamp', 'Lokasi Modular Satgas', 'Titik Satgas', 'Uploader', 'ID']);
-  assert.equal(sheet.data[0][5], 'Foto 1 - Pra Ops');
-  assert.equal(sheet.data[0].length, 17, '12 kolom baru di kanan');
-  assert.deepEqual(plain(sheet.data[1]), ['2026-11-30 09:00:00', 'Modular A', 'KM 1', 'up-1', 'id-1'], 'baris data tidak diubah');
+  assert.deepEqual(plain(sheet.data[0].slice(0, 4)), ['Timestamp', 'Lokasi Modular Satgas', 'Gmaps Titik Satgas', 'Titik Satgas']);
+  assert.equal(sheet.data[0].length, 18, 'Gmaps dan 12 kolom foto dan status di kanan');
+  assert.deepEqual(plain(sheet.data[1].slice(0, 6)), ['2026-11-30 09:00:00', 'Modular A', 'https://maps.app.goo.gl/k1', 'KM 1', 'up-1', 'id-1'], 'data lama bergeser, tidak tertimpa');
+});
+
+test('linksOf_ memisah beberapa link dalam satu sel dan membuang baris kosong', () => {
+  const ctx = loadCtx();
+  assert.deepEqual(plain(ctx.linksOf_('https://a\n https://b \r\n\n')), ['https://a', 'https://b']);
+  assert.deepEqual(plain(ctx.linksOf_('')), []);
+});
+
+test('publicPoints_ menampilkan setiap link dalam satu sel sebagai foto terpisah', () => {
+  const ctx = loadCtx();
+  ctx.readLocations_ = () => [{ modular: 'Modular A', titik: 'KM 1', maps: '' }];
+  ctx.readResponses_ = () => [{
+    id: 'r1', timestamp: '2026-12-01 10:00:00', modular: 'Modular A', titik: 'KM 1',
+    links: { pra_ops: 'https://drive.google.com/open?id=A\nhttps://drive.google.com/open?id=B' },
+    status: { pra_ops: 'diterima' },
+  }];
+  ctx.readCoords_ = () => ({});
+  const out = plain(ctx.publicPoints_());
+  assert.deepEqual(out[0].areas.pra_ops, [
+    { url: 'https://drive.google.com/thumbnail?id=A&sz=w1000', status: 'diterima' },
+    { url: 'https://drive.google.com/thumbnail?id=B&sz=w1000', status: 'diterima' },
+  ]);
+  assert.equal(out[0].snapshot_url, 'https://drive.google.com/thumbnail?id=A&sz=w1000');
+});
+
+test('submit_ menyimpan beberapa foto satu kategori dalam satu sel dengan baris baru, dan mengisi Gmaps dari WS', () => {
+  const sheet = fakeSheet([]);
+  let n = 0;
+  const names = [];
+  const ctx = loadSheetCtx(sheet, {
+    Utilities: { formatDate: () => '2026-12-01 10:00:00', getUuid: () => 'uuid-m', newBlob: (b, t, name) => { names.push(name); return {}; }, base64Decode: () => [] },
+    DriveApp: { getFolderById: () => ({
+      getFoldersByName: () => ({ hasNext: () => false }),
+      createFolder: () => ({ createFile: () => ({ getUrl: () => `https://drive.google.com/open?id=M${++n}` }) }),
+    }) },
+  });
+  ctx.readLocations_ = () => [{ modular: 'Modular A', titik: 'KM 1', maps: 'https://maps.app.goo.gl/k1' }];
+  ctx.submit_({ modular: 'Modular A', titik: 'KM 1', uploader: 'up-1', photos: { modular: ['AAAA', 'BBBB', 'CCCC'], pra_ops: 'DDDD' } });
+  const row = plain(sheet.data[1]);
+  assert.equal(row[2], 'https://maps.app.goo.gl/k1', 'Gmaps dari WS');
+  assert.equal(row[4], 'https://drive.google.com/open?id=M1', 'Foto 1 - Pra Ops satu file');
+  assert.equal(row[5], 'https://drive.google.com/open?id=M2\nhttps://drive.google.com/open?id=M3\nhttps://drive.google.com/open?id=M4', 'Foto 2 - Modular tiga file dalam satu sel');
+  assert.equal(names.length, 4);
+  assert.match(names[1], /_1\.jpg$/, 'nama file diberi nomor kalau kategori punya beberapa foto');
+  assert.match(names[3], /_3\.jpg$/);
+  assert.throws(() => ctx.submit_({ modular: 'Modular A', titik: 'KM 1', uploader: 'up-1', photos: { pra_ops: Array(6).fill('AAAA') } }), (e) => e.status === 400);
 });
 
 test('kunci cache dipendekkan supaya link Maps yang panjang tidak melewati batas 250 karakter', () => {
