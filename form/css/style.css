@@ -46,6 +46,14 @@ input:focus { outline: 2px solid var(--brand); outline-offset: 0; border-color: 
 .thumb { aspect-ratio: 4 / 3; border-radius: 10px; background: #eef1f6 center / cover no-repeat; border: 1px dashed #c5cdda; display: grid; place-items: center; color: #9aa2b1; font-size: 13px; overflow: hidden; }
 .thumb.has { border: 0; }
 .pbtns { display: flex; gap: 8px; margin-top: 10px; }
+/* Beberapa foto per kategori: grid kecil, tombol × di pojok kanan atas tiap foto */
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+.thumbs .thumb { position: relative; }
+.thumbs .thumb:not(.has) { grid-column: 1 / -1; }
+.thumb > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb-x { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border: 0; border-radius: 50%; background: rgba(20,25,35,.75); color: #fff; font: 600 18px/28px system-ui, sans-serif; text-align: center; padding: 0; cursor: pointer; }
+.count { font-size: 13px; color: var(--muted); margin-top: 8px; }
+.btn.disabled { opacity: .5; pointer-events: none; }
 
 .btn { flex: 1; position: relative; display: inline-flex; justify-content: center; align-items: center; padding: 10px; border-radius: 10px; border: 1px solid var(--brand); background: #fff; color: var(--brand); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .btn:focus-within { outline: 2px solid var(--brand); }
