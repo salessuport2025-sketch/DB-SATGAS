@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Upload Foto Satgas</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Upload Foto Satgas</h1>
+    <nav>
+      <button type="button" class="nav active" data-view="form">Kirim foto</button>
+      <button type="button" class="nav" data-view="mine">Foto saya</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- Form kirim -->
+    <section id="view-form">
+      <div class="card">
+        <label class="field">
+          <span>Lokasi Modular Satgas</span>
+          <input id="modular" list="dl-modular" placeholder="Ketik untuk cari…" autocomplete="off">
+          <datalist id="dl-modular"></datalist>
+        </label>
+        <label class="field">
+          <span>Titik Satgas</span>
+          <input id="titik" list="dl-titik" placeholder="Contoh: KM 41 B Rest Area Binjai Langsa" autocomplete="off">
+          <datalist id="dl-titik"></datalist>
+        </label>
+        <a id="maps" class="maps" target="_blank" rel="noopener" hidden>Lihat di peta</a>
+        <button type="button" id="btn-add" class="link">+ Tambah SPBU / ID SPBU baru</button>
+        <div id="add-box" hidden>
+          <input id="new-titik" placeholder="Contoh: KM 41 B Rest Area Binjai Langsa" autocomplete="off">
+          <button type="button" id="btn-add-save" class="secondary">Simpan SPBU</button>
+        </div>
+        <p id="loc-msg" class="msg" role="status"></p>
+      </div>
+
+      <div id="cards" class="grid"></div>
+
+      <div class="actions">
+        <p id="form-msg" class="msg" role="status"></p>
+        <button type="button" id="btn-submit" class="primary">Kirim</button>
+      </div>
+    </section>
+
+    <!-- Foto saya -->
+    <section id="view-mine" hidden>
+      <div class="card">
+        <label class="field">
+          <span>Tanggal</span>
+          <input type="date" id="mine-date">
+        </label>
+      </div>
+      <div id="mine-list"></div>
+      <p id="mine-msg" class="msg" role="status"></p>
+    </section>
+  </main>
+
+  <!-- Editor crop -->
+  <div id="cropper" class="modal" hidden>
+    <div class="sheet">
+      <h2>Atur foto (4:3)</h2>
+      <div class="crop-frame"><canvas id="crop-canvas" width="800" height="600"></canvas></div>
+      <label class="field">
+        <span>Zoom</span>
+        <input type="range" id="zoom" min="1" max="3" step="0.01" value="1">
+      </label>
+      <p class="hint">Geser foto dengan jari atau mouse supaya pas di kotak.</p>
+      <div class="row">
+        <button type="button" id="crop-cancel" class="secondary">Batal</button>
+        <button type="button" id="crop-ok" class="primary">Pakai foto</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Konfirmasi kirim -->
+  <div id="confirm" class="modal" hidden>
+    <div class="sheet">
+      <h2>Kirim foto?</h2>
+      <p id="confirm-text"></p>
+      <div class="row">
+        <button type="button" id="confirm-no" class="secondary">Batal</button>
+        <button type="button" id="confirm-yes" class="primary">Ya, kirim</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Setelah kirim -->
+  <div id="done" class="modal" hidden>
+    <div class="sheet">
+      <h2>Terima kasih</h2>
+      <p>Foto sudah terkirim.</p>
+      <div class="row">
+        <button type="button" id="done-again" class="secondary">Kirim respons lain</button>
+        <button type="button" id="done-exit" class="primary">Keluar</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

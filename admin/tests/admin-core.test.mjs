@@ -1,0 +1,67 @@
+// Jalankan: node --test tests/admin-core.test.mjs  (dari folder admin/)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import core from '../js/admin.js';
+
+const items = [
+  { id: 'a', modular: 'Modular B', titik: '2', kategori: 'Pra Ops', status: 'diterima', created_at: '2026-11-01T10:00:00' },
+  { id: 'b', modular: 'Modular B', titik: '2', kategori: 'Pra Ops', status: '', created_at: '2026-11-02T10:00:00' },
+  { id: 'c', modular: 'Modular A', titik: '1', kategori: 'Modular', status: 'diterima', created_at: '2026-11-03T10:00:00' },
+  { id: 'd', modular: 'Modular A', titik: '1', kategori: 'Kategori Asing', status: 'diterima', created_at: '2026-11-04T10:00:00' },
+];
+
+test('groupRows menghitung submisi dan foto Diterima per kategori, urut modular lalu titik', () => {
+  const rows = core.groupRows(items);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].modular, 'Modular A');
+  assert.equal(rows[0].submisi, 2);
+  assert.equal(rows[0].diterima['Modular'], 1);
+  assert.equal(rows[0].diterima['Pra Ops'], 0);
+  assert.equal(rows[1].submisi, 2);
+  assert.equal(rows[1].diterima['Pra Ops'], 1);
+});
+
+test('groupRows tidak crash untuk kategori yang tidak dikenal', () => {
+  const rows = core.groupRows([{ id: 'x', modular: 'M', titik: 'T', kategori: 'Ngawur', status: 'diterima' }]);
+  assert.equal(rows[0].submisi, 1);
+  assert.ok(!('Ngawur' in rows[0].diterima));
+});
+
+test('filterRows mencari tanpa membedakan huruf besar', () => {
+  const rows = core.groupRows(items);
+  assert.equal(core.filterRows(rows, 'modular b').length, 1);
+  assert.equal(core.filterRows(rows, '  ').length, 2);
+});
+
+test('paginate membatasi halaman di luar jangkauan', () => {
+  const rows = Array.from({ length: 60 }, (_, i) => i);
+  const pg = core.paginate(rows, 99, 25);
+  assert.equal(pg.pages, 3);
+  assert.equal(pg.page, 3);
+  assert.equal(pg.rows.length, 10);
+  assert.equal(core.paginate([], 1, 25).pages, 1);
+});
+
+test('fmtDate memakai dd/mm/yyyy dan "-" untuk tanggal rusak', () => {
+  assert.equal(core.fmtDate('2026-11-05T10:00:00'), '05/11/2026');
+  assert.equal(core.fmtDate('bukan tanggal'), '-');
+});
+
+test('safeImgUrl menolak javascript: dan data:, menerima https dan path relatif', () => {
+  assert.equal(core.safeImgUrl('javascript:alert(1)'), '');
+  assert.equal(core.safeImgUrl('data:image/png;base64,AAAA'), '');
+  assert.equal(core.safeImgUrl(''), '');
+  assert.equal(core.safeImgUrl('https://contoh.invalid/a.jpg'), 'https://contoh.invalid/a.jpg');
+  assert.equal(core.safeImgUrl('mock/foto/a.svg'), 'mock/foto/a.svg');
+});
+
+test('normalize menerima array atau { items } dan mengubah kunci kategori ke label', () => {
+  assert.deepEqual(core.normalize([1]), [1]);
+  assert.deepEqual(core.normalize({ items: [2] }), [2]);
+  assert.deepEqual(core.normalize({ error: 'x' }), []);
+  const [a, b] = core.normalize([{ kategori: 'pra_ops' }, { kategori: 'Tenda Kemasan' }]);
+  assert.equal(a.kategori, 'Pra Ops');
+  assert.equal(b.kategori, 'Tenda Kemasan');
+  const rows = core.groupRows(core.normalize([{ modular: 'M', titik: 'T', kategori: 'istirahat', status: 'diterima' }]));
+  assert.equal(rows[0].diterima['Tempat Istirahat'], 1);
+});
