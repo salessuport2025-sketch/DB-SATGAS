@@ -538,3 +538,36 @@ test('saveCoords_ menolak items kosong atau lebih dari 200', () => {
   assert.throws(() => ctx.saveCoords_({ items: [] }), (e) => e.status === 400);
   assert.throws(() => ctx.saveCoords_({ items: Array(201).fill({ maps: 'https://maps.app.goo.gl/x' }) }), (e) => e.status === 400);
 });
+
+test('runWarm memanggil warmCoords_ lalu mencatat ringkasan dan kegagalan ke coords_log', () => {
+  const ctx = loadCtx();
+  const summary = { total: 2, saved: 1, pending: 1, failedCount: 1, deferred: 0, recent: 0, noLink: 1, ms: 5,
+    failed: [{ titik: 'KM 2', link: 'https://maps.app.goo.gl/no', reason: 'HTTP 404', code: 404, finalUrl: 'https://maps.app.goo.gl/no' }] };
+  ctx.warmCoords_ = () => summary;
+  const logSheet = fakeSheet([['waktu', 'jenis', 'titik', 'link', 'alasan', 'kode_http', 'url_akhir', 'ringkasan']]);
+  ctx.coordsLogSheet_ = () => logSheet;
+  assert.deepEqual(plain(ctx.runWarm()), summary);
+  const data = plain(logSheet.data);
+  assert.equal(data.length, 3);
+  assert.deepEqual(data[1].slice(1), ['warm', '', '', '', '', '', JSON.stringify(summary)]);
+  assert.deepEqual(data[2].slice(1), ['gagal', 'KM 2', 'https://maps.app.goo.gl/no', 'HTTP 404', 404, 'https://maps.app.goo.gl/no', '']);
+});
+
+test('runCoordsReport menghitung titik, link, dan yang sudah berkoordinat, lalu mencatat ke coords_log', () => {
+  const ctx = loadCtx();
+  ctx.readLocations_ = () => [
+    { modular: 'A', titik: 'KM 1', maps: 'https://maps.app.goo.gl/a' },
+    { modular: 'A', titik: 'KM 2', maps: 'https://maps.app.goo.gl/b' },
+    { modular: 'B', titik: 'KM 3', maps: '' },
+    { modular: 'B', titik: 'KM 1', maps: 'https://maps.app.goo.gl/a' },
+  ];
+  ctx.readCoords_ = () => ({ 'https://maps.app.goo.gl/a': { lat: 1, lng: 2 } });
+  const logSheet = fakeSheet([['waktu', 'jenis', 'titik', 'link', 'alasan', 'kode_http', 'url_akhir', 'ringkasan']]);
+  ctx.coordsLogSheet_ = () => logSheet;
+  const r = plain(ctx.runCoordsReport());
+  assert.deepEqual(r, { titik: 4, dengan_link: 3, tanpa_link: 1, berkoordinat: 2, tanpa_koordinat: 1 });
+  const data = plain(logSheet.data);
+  assert.equal(data.length, 2);
+  assert.equal(data[1][1], 'laporan');
+  assert.equal(data[1][7], JSON.stringify(r));
+});
