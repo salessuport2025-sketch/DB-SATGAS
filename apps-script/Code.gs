@@ -23,6 +23,7 @@ function doPost(e) {
       case 'submit': out = submit_(p); break;
       case 'mine': out = mine_(p); break;
       case 'publicPoints': out = publicPoints_(); break;
+      case 'warmCoords': checkAdmin_(p); out = warmCoords_(); break;
       case 'adminSubmissions': checkAdmin_(p); out = adminSubmissions_(p); break;
       case 'adminAccept': checkAdmin_(p); out = adminAccept_(p); break;
       default: throw httpError_(400, 'action tidak dikenal');
@@ -166,19 +167,20 @@ function adminAccept_(p) {
   return { ok: true };
 }
 
-// Titik publik: satu titik per SPBU. Foto "diterima" dipakai. Kalau kategori belum punya foto diterima, pakai foto terbaru.
+// Titik publik: semua titik dari tab WS (tanpa syarat sudah ada foto). Foto "diterima" dipakai; kalau belum ada, pakai foto terbaru.
+// Koordinat diambil dari tab coords. Yang belum ada dicoba diselesaikan, dibatasi waktu supaya respons cepat.
 function publicPoints_() {
-  var locs = {};
-  readLocations_().forEach(function (l) { locs[l.modular + '|' + l.titik] = l; });
-
   var groups = {};
   readResponses_().forEach(function (o) {
     var k = o.modular + '|' + o.titik;
     (groups[k] = groups[k] || []).push(o);
   });
+  var locs = uniqueLocs_(readLocations_());
+  var coords = fillCoords_(locs, PUBLIC_COORDS_BUDGET_MS, false).coords;
 
-  return Object.keys(groups).map(function (k) {
-    var rows = groups[k].sort(function (a, b) { return a.timestamp < b.timestamp ? 1 : -1; });
+  return locs.map(function (loc) {
+    var k = loc.modular + '|' + loc.titik;
+    var rows = (groups[k] || []).sort(function (a, b) { return a.timestamp < b.timestamp ? 1 : -1; });
     var areas = {};
     CATEGORIES.forEach(function (c) {
       var urls = rows.filter(function (o) { return o.status[c] === 'diterima' && o.links[c]; })
@@ -190,12 +192,19 @@ function publicPoints_() {
       areas[c] = urls; // selalu 6 kunci, array kosong kalau belum ada foto
     });
     var snapshot = CATEGORIES.map(function (c) { return areas[c][0]; }).filter(Boolean)[0] || null;
-    var loc = locs[k] || {};
-    var c = resolveMaps_(loc.maps);
-    return { modular: rows[0].modular, titik: rows[0].titik, maps: loc.maps || '', lat: c ? c.lat : null, lng: c ? c.lng : null,
+    var c = coords[str_(loc.maps)] || null;
+    return { modular: loc.modular, titik: loc.titik, maps: loc.maps || '', lat: c ? c.lat : null, lng: c ? c.lng : null,
       snapshot_url: snapshot, areas: areas };
-  }).filter(function (p) {
-    return CATEGORIES.some(function (c) { return p.areas[c].length > 0; });
+  });
+}
+
+function uniqueLocs_(locs) {
+  var seen = {};
+  return locs.filter(function (l) {
+    var k = l.modular + '|' + l.titik;
+    if (seen[k]) return false;
+    seen[k] = true;
+    return true;
   });
 }
 
@@ -225,6 +234,71 @@ function readResponses_() {
 }
 
 // ---------- Koordinat dari link Google Maps ----------
+
+var PUBLIC_COORDS_BUDGET_MS = 8000;  // /api/public/points: batas waktu resolusi per panggilan
+var WARM_COORDS_BUDGET_MS = 270000;  // aksi warmCoords: batas waktu per panggilan (di bawah 6 menit)
+
+// Tab coords di Sheet response: link, lat, lng. Hasil yang sudah pernah berhasil disimpan permanen.
+function coordsSheet_() {
+  var ss = SpreadsheetApp.openById(prop_('RESPONSE_SHEET_ID'));
+  var sh = ss.getSheetByName('coords');
+  if (!sh) {
+    sh = ss.insertSheet('coords');
+    sh.appendRow(['link', 'lat', 'lng']);
+  }
+  return sh;
+}
+
+function readCoords_() {
+  var sh = coordsSheet_();
+  var n = sh.getLastRow();
+  var map = {};
+  if (n < 2) return map;
+  sh.getRange(2, 1, n - 1, 3).getValues().forEach(function (r) {
+    var link = str_(r[0]);
+    if (link && r[1] !== '' && r[2] !== '') map[link] = { lat: Number(r[1]), lng: Number(r[2]) };
+  });
+  return map;
+}
+
+// Selesaikan koordinat untuk link yang belum ada, sampai batas waktu habis. Yang berhasil disimpan ke tab coords.
+// Link yang gagal ditandai 1 jam supaya tidak menghabiskan waktu di setiap panggilan (kecuali force).
+function fillCoords_(locs, budgetMs, force) {
+  var start = Date.now();
+  var known = readCoords_();
+  var cache = CacheService.getScriptCache();
+  var fresh = [];
+  var pending = [];
+  var seenLinks = {};
+  locs.forEach(function (loc) {
+    var link = str_(loc.maps);
+    if (!link || seenLinks[link]) return;
+    seenLinks[link] = true;
+    if (known[link]) return;
+    if (!force && cache.get('miss:' + link)) { pending.push(link); return; }
+    if (Date.now() - start > budgetMs) { pending.push(link); return; }
+    var c = resolveMaps_(link);
+    if (c) {
+      known[link] = c;
+      fresh.push([link, c.lat, c.lng]);
+    } else {
+      cache.put('miss:' + link, '1', 3600);
+      pending.push(link);
+    }
+  });
+  if (fresh.length) {
+    var sh = coordsSheet_();
+    sh.getRange(sh.getLastRow() + 1, 1, fresh.length, 3).setValues(fresh);
+  }
+  return { coords: known, saved: fresh.length, pending: pending.length, total: Object.keys(seenLinks).length };
+}
+
+// Aksi admin: selesaikan semua koordinat sekarang (dibatasi 4,5 menit). Jalankan ulang kalau masih ada yang pending.
+function warmCoords_() {
+  var r = fillCoords_(uniqueLocs_(readLocations_()), WARM_COORDS_BUDGET_MS, true);
+  return { total: r.total, saved: r.saved, pending: r.pending };
+}
+
 
 // Hasil di-cache 6 jam. Link pendek (maps.app.goo.gl) diikuti redirect-nya sampai 5 kali.
 // Hanya hasil yang punya koordinat yang di-cache. Null tidak di-cache, supaya bisa dicoba lagi.
