@@ -3,47 +3,33 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Login Admin Foto SATGAS</title>
-  <link rel="stylesheet" href="/admin/css/admin.css">
+  <meta name="color-scheme" content="light">
+  <title>Login</title>
+  <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
-  <section class="login" aria-labelledby="loginTitle">
-    <form id="loginForm" class="card login-card">
-      <h1 id="loginTitle">Login Admin Foto SATGAS</h1>
-      <p class="muted">Pakai akun Petrol Patrol. Hanya Master dan Pusat HO.</p>
-      <label for="email">Email</label>
-      <input id="email" type="email" autocomplete="username" required>
-      <label for="pw">Password</label>
-      <input id="pw" type="password" autocomplete="current-password" required>
-      <button type="submit" id="submit">Masuk</button>
-      <p id="loginError" class="error" role="alert"></p>
-    </form>
-  </section>
+  <main class="login-page">
+    <div class="login-box">
+      <form id="login-form" class="login-form">
+        <div class="login-field">
+          <label class="login-label" for="login-email">EMAIL PERTAMINA</label>
+          <input id="login-email" class="login-input" name="email" type="email" autocomplete="username" placeholder="nama@pertamina.com" required>
+        </div>
+        <div class="login-field">
+          <label class="login-label" for="login-pw">PASSWORD</label>
+          <input id="login-pw" class="login-input" name="password" type="password" autocomplete="current-password" placeholder="Masukkan password" required>
+        </div>
+        <button type="submit" class="login-submit">Masuk</button>
+        <p class="login-error" role="alert"></p>
+      </form>
+    </div>
+  </main>
 
   <script type="module">
-    const $ = (id) => document.getElementById(id);
+    import { bindLoginForm } from "/js/login.js";
     // Sudah login? Langsung ke admin.
-    fetch('/api/auth/session').then((r) => { if (r.ok) location.replace('/admin/'); }).catch(() => {});
-
-    $('loginForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      $('loginError').textContent = '';
-      $('submit').disabled = true;
-      try {
-        const res = await fetch('/api/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: $('email').value.trim(), password: $('pw').value }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Login gagal.');
-        location.replace('/admin/');
-      } catch (err) {
-        $('loginError').textContent = err.message;
-        $('pw').value = '';
-        $('submit').disabled = false;
-      }
-    });
+    fetch("/api/auth/session").then((r) => { if (r.ok) location.replace("/admin/"); }).catch(() => {});
+    bindLoginForm(document.getElementById("login-form"));
   </script>
 </body>
 </html>

@@ -202,13 +202,14 @@ test('fillCoords_ berhenti saat batas waktu habis dan tidak memanggil resolusi',
   assert.equal(r.pending, 1);
 });
 
-test('readLocations_ membaca dari baris 7 dan hanya status Confirm ROS', () => {
+test('readLocations_ membaca dari baris 7, hanya status Confirm ROS, dan membawa MOR, kategori, dan jumlah', () => {
   const ctx = loadCtx();
+  const row = (cols) => Object.assign(Array(19).fill(''), cols); // kolom A..S
   const data = [
-    ['Confirm ROS', '', '', 'Modular A', 'https://maps.app.goo.gl/a', 'KM 1'], // baris 7
-    ['Takeout ROS', '', '', 'Modular A', 'https://maps.app.goo.gl/b', 'KM 2'], // dibuang: bukan Confirm ROS
-    ['Confirm ROS', '', '', 'Modular B', '', 'KM 3'],                          // baris 9
-    ['Confirm ROS', '', '', 'Modular B', '', ''],                              // dibuang: tanpa titik
+    row({ 2: '2. Modular+T.Kemasan', 5: 'Confirm ROS', 6: 'MOR I', 8: 'Modular A', 9: 'https://maps.app.goo.gl/a', 10: 'KM 1', 11: 1, 18: 0 }), // baris 7
+    row({ 5: 'Takeout ROS', 8: 'Modular A', 9: 'https://maps.app.goo.gl/b', 10: 'KM 2' }), // dibuang: bukan Confirm ROS
+    row({ 5: 'Confirm ROS', 8: 'Modular B', 10: 'KM 3', 11: 0 }),                         // baris 9
+    row({ 5: 'Confirm ROS', 8: 'Modular B' }),                                             // dibuang: tanpa titik
   ];
   const calls = [];
   ctx.SpreadsheetApp = {
@@ -221,10 +222,19 @@ test('readLocations_ membaca dari baris 7 dan hanya status Confirm ROS', () => {
   };
   ctx.readExtra_ = () => [];
   assert.deepEqual(plain(ctx.readLocations_()), [
-    { modular: 'Modular A', maps: 'https://maps.app.goo.gl/a', titik: 'KM 1' },
-    { modular: 'Modular B', maps: '', titik: 'KM 3' },
+    { modular: 'Modular A', maps: 'https://maps.app.goo.gl/a', titik: 'KM 1', mor: 'MOR I', kategori: '2. Modular+T.Kemasan', jumlah_modular: 1, jumlah_tenda: 0 },
+    { modular: 'Modular B', maps: '', titik: 'KM 3', mor: '', kategori: '', jumlah_modular: 0, jumlah_tenda: null },
   ]);
-  assert.deepEqual(calls, [[7, 6, 4, 6]], 'mulai baris 7, kolom F sampai K');
+  assert.deepEqual(calls, [[7, 1, 4, 19]], 'mulai baris 7, kolom A sampai S');
+});
+
+test('publicPoints_ meneruskan MOR, kategori, dan jumlah Modular/Tenda dari WS', () => {
+  const ctx = loadCtx();
+  ctx.readLocations_ = () => [{ modular: 'Modular A', titik: 'KM 1', maps: '', mor: 'MOR III', kategori: '2. Modular+T.Kemasan', jumlah_modular: 1, jumlah_tenda: 1 }];
+  ctx.readResponses_ = () => [];
+  ctx.readCoords_ = () => ({});
+  const out = plain(ctx.publicPoints_());
+  assert.deepEqual([out[0].mor, out[0].kategori, out[0].jumlah_modular, out[0].jumlah_tenda], ['MOR III', '2. Modular+T.Kemasan', 1, 1]);
 });
 
 test('publicPoints_ menggabungkan foto walau spasi dan huruf besar berbeda, dan titik tanpa foto tetap ada', () => {
