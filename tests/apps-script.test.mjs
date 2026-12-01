@@ -3,6 +3,24 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { createHash } from 'node:crypto';
+
+// Sama seperti CacheService asli: kunci lebih dari 250 karakter ditolak.
+function checkKey(k) {
+  if (k.length > 250) throw new Error('Argument too large: key');
+  return k;
+}
+
+// Utilities palsu dengan SHA-256 seperti Apps Script (byte bertanda). Nilai tambahan menimpa default.
+function utilStub(extra = {}) {
+  return {
+    formatDate: () => '',
+    DigestAlgorithm: { SHA_256: 'SHA_256' },
+    Charset: { UTF_8: 'UTF_8' },
+    computeDigest: (alg, s) => Array.from(createHash('sha256').update(String(s), 'utf8').digest(), (b) => (b > 127 ? b - 256 : b)),
+    ...extra,
+  };
+}
 
 const src = readFileSync(new URL('../apps-script/Code.gs', import.meta.url), 'utf8');
 
@@ -10,8 +28,8 @@ function load(fetchImpl = () => { throw new Error('tidak boleh fetch'); }) {
   const cache = new Map();
   const ctx = {
     UrlFetchApp: { fetch: (...a) => fetchImpl(...a) },
-    CacheService: { getScriptCache: () => ({ get: (k) => cache.get(k) || null, put: (k, v) => cache.set(k, v) }) },
-    Utilities: { formatDate: () => '' },
+    CacheService: { getScriptCache: () => ({ get: (k) => cache.get(checkKey(k)) || null, put: (k, v) => cache.set(checkKey(k), v) }) },
+    Utilities: utilStub(),
     Logger: { log: () => {} },
   };
   vm.createContext(ctx);
@@ -94,11 +112,11 @@ function loadWithCache(fetchImpl) {
   const ctx = {
     UrlFetchApp: { fetch: (...a) => fetchImpl(...a) },
     CacheService: { getScriptCache: () => ({
-      get: (k) => (store.has(k) ? store.get(k) : null),
-      put: (k, v, ttl) => { puts.push({ k, v, ttl }); store.set(k, v); },
+      get: (k) => (store.has(checkKey(k)) ? store.get(k) : null),
+      put: (k, v, ttl) => { puts.push({ k: checkKey(k), v, ttl }); store.set(k, v); },
     }) },
     Logger: { log: (m) => logs.push(String(m)) },
-    Utilities: {},
+    Utilities: utilStub(),
   };
   vm.createContext(ctx);
   vm.runInContext(src + '\n;this.resolve = resolveMaps_;', ctx);
@@ -118,7 +136,7 @@ test('resolveMaps_ meng-cache koordinat dengan kunci maps2 selama 6 jam', () => 
   const first = env.resolve('https://maps.google.com/?q=4.9,97.7');
   assert.deepEqual(first, { lat: 4.9, lng: 97.7 });
   assert.equal(env.puts.length, 1);
-  assert.equal(env.puts[0].k, 'maps2:https://maps.google.com/?q=4.9,97.7');
+  assert.match(env.puts[0].k, /^maps2:[0-9a-f]{64}$/, 'kunci dipendekkan dengan SHA-256');
   assert.equal(env.puts[0].ttl, 21600);
 });
 
@@ -133,9 +151,9 @@ test('resolveMaps_ mencatat error UrlFetchApp dan mengembalikan null', () => {
 function loadCtx() {
   const ctx = {
     UrlFetchApp: { fetch: () => { throw new Error('tidak boleh fetch'); } },
-    CacheService: { getScriptCache: () => ({ get: () => null, put: () => {} }) },
+    CacheService: { getScriptCache: () => ({ get: (k) => { checkKey(k); return null; }, put: (k) => { checkKey(k); } }) },
     Logger: { log: () => {} },
-    Utilities: { formatDate: () => '' },
+    Utilities: utilStub(),
   };
   vm.createContext(ctx);
   vm.runInContext(src, ctx);
@@ -235,6 +253,7 @@ function fakeSheet(rows) {
   return {
     data,
     getLastRow: () => data.length,
+    getLastColumn: () => Math.max(0, ...data.map((r) => r.length)),
     getRange: (r, c, nr = 1, nc = 1) => ({
       getValue: () => data[r - 1]?.[c - 1] ?? '',
       getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => data[r - 1 + i]?.[c - 1 + j] ?? '')),
@@ -285,7 +304,7 @@ test('submit_ menulis baris seperti respons Google Form dan membuat header kalau
   assert.equal(rows[0].links.modular, 'https://drive.google.com/open?id=F2');
 });
 
-test('sheet lama dipindah ke layout baru sekali dan data lama tetap terbaca', () => {
+test('sheet format lama dibaca lewat posisi dan tidak ditulis ulang', () => {
   const legacyHeader = ['id', 'timestamp', 'modular', 'titik', 'uploader',
     'link_pra_ops', 'link_modular', 'link_tenda', 'link_istirahat', 'link_branding', 'link_equipment',
     'status_pra_ops', 'status_modular', 'status_tenda', 'status_istirahat', 'status_branding', 'status_equipment'];
@@ -299,10 +318,76 @@ test('sheet lama dipindah ke layout baru sekali dan data lama tetap terbaca', ()
     links: { pra_ops: 'https://drive.google.com/open?id=PRA', modular: '', tenda: '', istirahat: '', branding: '', equipment: '' },
     status: { pra_ops: 'diterima', modular: '', tenda: '', istirahat: '', branding: '', equipment: '' },
   }]);
-  assert.equal(sheet.data[0][0], 'Timestamp');
-  assert.equal(sheet.data[1][0], '2026-11-30 09:00:00');
-  assert.equal(sheet.data[1][10], 'id-1');
+  // Sheet lama tidak ditulis ulang: header dan baris tetap seperti semula.
+  assert.deepEqual(plain(sheet.data[0]), legacyHeader);
+  assert.deepEqual(plain(sheet.data[1]), legacyRow);
   const before = JSON.stringify(sheet.data);
   ctx.readResponses_();
-  assert.equal(JSON.stringify(sheet.data), before, 'migrasi tidak berjalan dua kali');
+  assert.equal(JSON.stringify(sheet.data), before, 'membaca sheet lama tidak mengubah apa pun');
+});
+
+test('header dibaca lewat nama, jadi urutan kolom dan kapitalisasi boleh beda', () => {
+  const header = ['Uploader', 'Catatan', 'ID', 'Titik Satgas', 'Status Pra Ops', 'Foto 1 - Pra Ops', 'Timestamp', 'lokasi  modular satgas',
+    'Foto 2 - Modular', 'Status Modular', 'Foto 3 - Tenda Kemasan', 'Status Tenda Kemasan', 'Foto 4 - Tempat Istirahat', 'Status Tempat Istirahat',
+    'Foto 5 - Branding & Signed', 'Status Branding & Signed', 'Foto 6 - Equipment Pendukung', 'Status Equipment Pendukung'];
+  const at = (name) => header.findIndex((h) => h.replace(/\s+/g, ' ').toLowerCase() === name.toLowerCase());
+  const row = Array(header.length).fill('');
+  row[at('ID')] = 'id-9'; row[at('Timestamp')] = '2026-12-01 08:00:00'; row[at('Lokasi Modular Satgas')] = 'Modular C';
+  row[at('Titik Satgas')] = 'KM 9'; row[at('Uploader')] = 'up-9'; row[at('Catatan')] = 'tidak dipakai';
+  row[at('Foto 1 - Pra Ops')] = 'https://drive.google.com/open?id=P1'; row[at('Status Pra Ops')] = 'diterima';
+  row[at('Foto 2 - Modular')] = 'https://drive.google.com/open?id=M2';
+  const sheet = fakeSheet([header, row]);
+  const ctx = loadSheetCtx(sheet);
+  assert.deepEqual(plain(ctx.readResponses_()), [{
+    row: 2, timestamp: '2026-12-01 08:00:00', modular: 'Modular C', titik: 'KM 9', uploader: 'up-9', id: 'id-9',
+    links: { pra_ops: 'https://drive.google.com/open?id=P1', modular: 'https://drive.google.com/open?id=M2', tenda: '', istirahat: '', branding: '', equipment: '' },
+    status: { pra_ops: 'diterima', modular: '', tenda: '', istirahat: '', branding: '', equipment: '' },
+  }]);
+  assert.deepEqual(plain(sheet.data[0]), header, 'header tidak diubah');
+
+  // Tulis baris baru juga lewat nama: kolom yang tidak dikenal tetap kosong.
+  const sheet2 = fakeSheet([header]);
+  let n = 0;
+  const ctx2 = loadSheetCtx(sheet2, {
+    Utilities: utilStub({ formatDate: () => '2026-12-02 09:00:00', getUuid: () => 'uuid-2', newBlob: () => ({}), base64Decode: () => [] }),
+    DriveApp: { getFolderById: () => ({
+      getFoldersByName: () => ({ hasNext: () => false }),
+      createFolder: () => ({ createFile: () => ({ getUrl: () => `https://drive.google.com/open?id=F${++n}` }) }),
+    }) },
+  });
+  ctx2.submit_({ modular: 'Modular B', titik: 'KM 2', uploader: 'up-2', photos: { pra_ops: 'AAAA', modular: 'BBBB' } });
+  const expected = Array(header.length).fill('');
+  expected[at('Uploader')] = 'up-2'; expected[at('ID')] = 'uuid-2'; expected[at('Titik Satgas')] = 'KM 2';
+  expected[at('Timestamp')] = '2026-12-02 09:00:00'; expected[at('Lokasi Modular Satgas')] = 'Modular B';
+  expected[at('Foto 1 - Pra Ops')] = 'https://drive.google.com/open?id=F1'; expected[at('Foto 2 - Modular')] = 'https://drive.google.com/open?id=F2';
+  assert.deepEqual(plain(sheet2.data[1]), expected);
+});
+
+test('header yang belum lengkap ditambah di kanan, sel yang sudah ada tidak berubah', () => {
+  const sheet = fakeSheet([
+    ['Timestamp', 'Lokasi Modular Satgas', 'Titik Satgas', 'Uploader', 'ID'],
+    ['2026-11-30 09:00:00', 'Modular A', 'KM 1', 'up-1', 'id-1'],
+  ]);
+  const ctx = loadSheetCtx(sheet);
+  const rows = plain(ctx.readResponses_());
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].titik, 'KM 1');
+  assert.equal(rows[0].links.pra_ops, '');
+  assert.deepEqual(plain(sheet.data[0].slice(0, 5)), ['Timestamp', 'Lokasi Modular Satgas', 'Titik Satgas', 'Uploader', 'ID']);
+  assert.equal(sheet.data[0][5], 'Foto 1 - Pra Ops');
+  assert.equal(sheet.data[0].length, 17, '12 kolom baru di kanan');
+  assert.deepEqual(plain(sheet.data[1]), ['2026-11-30 09:00:00', 'Modular A', 'KM 1', 'up-1', 'id-1'], 'baris data tidak diubah');
+});
+
+test('kunci cache dipendekkan supaya link Maps yang panjang tidak melewati batas 250 karakter', () => {
+  const ctx = loadCtx();
+  const long = 'https://maps.app.goo.gl/' + 'x'.repeat(600);
+  const key = ctx.cacheKey_('maps2:', long);
+  assert.ok(key.length <= 250, String(key.length));
+  assert.notEqual(key, ctx.cacheKey_('maps2:', long + 'y'));
+  ctx.readCoords_ = () => ({});
+  ctx.coordsSheet_ = () => ({ getLastRow: () => 1, getRange: () => ({ setValues: () => {} }) });
+  ctx.resolveMaps_ = () => null; // hanya menguji tulis cache 'miss:'
+  const r = plain(ctx.fillCoords_([{ maps: long }], 100000, false));
+  assert.equal(r.pending, 1);
 });
