@@ -3,17 +3,62 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dokumentasi SPBU DB-SATGAS</title>
+<title>Dashboard Dokumentasi SPBU</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <header class="top">
-  <h1>Dokumentasi SPBU</h1>
+  <h1>Dashboard Dokumentasi SPBU</h1>
   <p id="status" class="status" role="status">Memuat titik…</p>
 </header>
 
-<main id="map" aria-label="Peta lokasi SPBU"></main>
+<main class="wrap">
+  <section class="kpis" aria-label="Ringkasan">
+    <div class="kpi"><span class="kpi-label">Total titik</span><strong id="kpi-total">–</strong></div>
+    <div class="kpi"><span class="kpi-label">Titik di peta</span><strong id="kpi-map">–</strong></div>
+    <div class="kpi"><span class="kpi-label">Total modular</span><strong id="kpi-modular">–</strong></div>
+    <div class="kpi"><span class="kpi-label">Titik ada tenda</span><strong id="kpi-tenda">–</strong></div>
+  </section>
+
+  <div class="split">
+    <section class="card" aria-labelledby="map-title">
+      <div class="card-head">
+        <h2 id="map-title">Peta layanan</h2>
+        <label class="inline">Kategori
+          <select id="map-cat"><option value="">Semua kategori</option></select>
+        </label>
+      </div>
+      <div id="map" aria-label="Peta lokasi SPBU"></div>
+      <p class="legend"><span class="dot" aria-hidden="true"></span> Titik SPBU. Klik titik untuk melihat dokumentasi.</p>
+    </section>
+
+    <section class="card" aria-labelledby="table-title">
+      <div class="card-head">
+        <h2 id="table-title">Detail titik</h2>
+        <span id="table-count" class="muted"></span>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead id="thead"></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <nav class="pager" aria-label="Halaman tabel">
+        <label class="inline">Tampil
+          <select id="tsize" aria-label="Jumlah baris per halaman">
+            <option value="25">25</option><option value="50">50</option><option value="100">100</option>
+          </select>
+        </label>
+        <span>
+          <button id="tprev" type="button">‹</button>
+          <span id="tpage"></span>
+          <button id="tnext" type="button">›</button>
+        </span>
+      </nav>
+    </section>
+  </div>
+</main>
 
 <section id="panel" class="panel" hidden aria-labelledby="panel-title">
   <div class="panel-head">
