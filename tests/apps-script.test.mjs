@@ -228,6 +228,29 @@ test('readLocations_ membaca dari baris 7, hanya status Confirm ROS, dan membawa
   assert.deepEqual(calls, [[7, 1, 4, 19]], 'mulai baris 7, kolom A sampai S');
 });
 
+test('publicPoints_ menandai foto Diterima dan Menunggu, dan snapshot hanya dari foto Diterima', () => {
+  const ctx = loadCtx();
+  ctx.readLocations_ = () => [{ modular: 'Modular A', titik: 'KM 1', maps: '' }];
+  ctx.readResponses_ = () => [
+    { id: 'r1', timestamp: '2026-12-01 10:00:00', modular: 'Modular A', titik: 'KM 1',
+      links: { modular: 'https://drive.google.com/open?id=MOD' }, status: { modular: '' } },
+    { id: 'r2', timestamp: '2026-11-30 10:00:00', modular: 'Modular A', titik: 'KM 1',
+      links: { pra_ops: 'https://drive.google.com/open?id=PRA' }, status: { pra_ops: 'diterima' } },
+  ];
+  ctx.readCoords_ = () => ({});
+  const out = plain(ctx.publicPoints_());
+  assert.deepEqual(out[0].areas.modular, [{ url: 'https://drive.google.com/thumbnail?id=MOD&sz=w1000', status: 'menunggu' }]);
+  assert.deepEqual(out[0].areas.pra_ops, [{ url: 'https://drive.google.com/thumbnail?id=PRA&sz=w1000', status: 'diterima' }]);
+  assert.equal(out[0].snapshot_url, 'https://drive.google.com/thumbnail?id=PRA&sz=w1000');
+
+  // Tidak ada yang diterima: snapshot kosong, foto menunggu tetap tampil.
+  ctx.readResponses_ = () => [{ id: 'r1', timestamp: '2026-12-01 10:00:00', modular: 'Modular A', titik: 'KM 1',
+    links: { modular: 'https://drive.google.com/open?id=MOD' }, status: { modular: '' } }];
+  const out2 = plain(ctx.publicPoints_());
+  assert.equal(out2[0].snapshot_url, null);
+  assert.equal(out2[0].areas.modular.length, 1);
+});
+
 test('publicPoints_ meneruskan MOR, kategori, dan jumlah Modular/Tenda dari WS', () => {
   const ctx = loadCtx();
   ctx.readLocations_ = () => [{ modular: 'Modular A', titik: 'KM 1', maps: '', mor: 'MOR III', kategori: '2. Modular+T.Kemasan', jumlah_modular: 1, jumlah_tenda: 1 }];
@@ -251,7 +274,7 @@ test('publicPoints_ menggabungkan foto walau spasi dan huruf besar berbeda, dan 
   ctx.readCoords_ = () => ({});
   const out = plain(ctx.publicPoints_());
   assert.equal(out.length, 2);
-  assert.deepEqual(out[0].areas.pra_ops, ['https://drive.google.com/thumbnail?id=ABC&sz=w1000']);
+  assert.deepEqual(out[0].areas.pra_ops, [{ url: 'https://drive.google.com/thumbnail?id=ABC&sz=w1000', status: 'diterima' }]);
   assert.deepEqual(out[1].areas.pra_ops, []);
   assert.equal(out[1].lat, null);
 });

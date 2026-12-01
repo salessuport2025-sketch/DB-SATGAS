@@ -210,6 +210,12 @@ td.empty { text-align: center; color: var(--ink-muted); padding: 24px 12px; curs
 }
 .grid img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .grid .empty { grid-column: 1 / -1; padding: 24px 0; text-align: center; color: var(--ink-muted); }
+/* Status foto di kartu publik: hijau = Diterima, oranye = Menunggu */
+.grid .thumb { position: relative; }
+.grid .thumb.is-diterima { box-shadow: inset 0 0 0 3px var(--green); }
+.grid .thumb.is-menunggu { box-shadow: inset 0 0 0 3px var(--orange); }
+.thumb-tag { position: absolute; left: 6px; bottom: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 18px; color: #fff; background: var(--green); pointer-events: none; }
+.thumb.is-menunggu .thumb-tag { background: var(--orange); }
 .panel .pager { justify-content: space-between; }
 @media (min-width: 900px) {
   .panel {
