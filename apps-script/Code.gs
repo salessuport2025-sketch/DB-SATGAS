@@ -97,7 +97,8 @@ function submit_(p) {
 
   var id = Utilities.getUuid();
   var sh = responseSheet_();
-  sh.appendRow([id, Utilities.formatDate(now, TZ, 'yyyy-MM-dd HH:mm:ss'), modular, titik, uploader]
+  // Apostrof di depan supaya Sheets menyimpan teks, bukan Date.
+  sh.appendRow([id, "'" + Utilities.formatDate(now, TZ, 'yyyy-MM-dd HH:mm:ss'), modular, titik, uploader]
     .concat(links)
     .concat(CATEGORIES.map(function () { return ''; })));
   return { id: id };
@@ -190,7 +191,9 @@ function publicPoints_() {
     });
     var snapshot = CATEGORIES.map(function (c) { return areas[c][0]; }).filter(Boolean)[0] || null;
     var loc = locs[k] || {};
-    return { modular: rows[0].modular, titik: rows[0].titik, maps: loc.maps || '', snapshot_url: snapshot, areas: areas };
+    var c = resolveMaps_(loc.maps);
+    return { modular: rows[0].modular, titik: rows[0].titik, maps: loc.maps || '', lat: c ? c.lat : null, lng: c ? c.lng : null,
+      snapshot_url: snapshot, areas: areas };
   }).filter(function (p) {
     return CATEGORIES.some(function (c) { return p.areas[c].length > 0; });
   });
@@ -211,7 +214,7 @@ function readResponses_() {
   var n = sh.getLastRow();
   if (n < 2) return [];
   return sh.getRange(2, 1, n - 1, RESPONSE_HEADER.length).getValues().map(function (r, i) {
-    var o = { row: i + 2, id: str_(r[0]), timestamp: str_(r[1]), modular: str_(r[2]), titik: str_(r[3]),
+    var o = { row: i + 2, id: str_(r[0]), timestamp: tsText_(r[1]), modular: str_(r[2]), titik: str_(r[3]),
       uploader: str_(r[4]), links: {}, status: {} };
     CATEGORIES.forEach(function (c, j) {
       o.links[c] = str_(r[5 + j]);
@@ -219,6 +222,60 @@ function readResponses_() {
     });
     return o;
   }).filter(function (o) { return o.id; });
+}
+
+// ---------- Koordinat dari link Google Maps ----------
+
+// Hasil di-cache 6 jam. Link pendek (maps.app.goo.gl) diikuti redirect-nya sampai 5 kali.
+function resolveMaps_(url) {
+  var s = str_(url);
+  if (!s) return null;
+  var cache = CacheService.getScriptCache();
+  var hit = cache.get('maps:' + s);
+  if (hit) return JSON.parse(hit);
+  var found = null;
+  try { found = resolveMapsUncached_(s); } catch (err) { found = null; }
+  cache.put('maps:' + s, JSON.stringify(found), 21600);
+  return found;
+}
+
+function resolveMapsUncached_(url) {
+  var cur = url;
+  for (var i = 0; i <= 5; i++) {
+    var direct = parseCoords_(cur);
+    if (direct) return direct;
+    var res = UrlFetchApp.fetch(cur, { followRedirects: false, muteHttpExceptions: true });
+    var headers = res.getHeaders();
+    var loc = headers['Location'] || headers['location'];
+    if (res.getResponseCode() >= 300 && res.getResponseCode() < 400 && loc) {
+      cur = loc.indexOf('http') === 0 ? loc : 'https://www.google.com' + loc;
+      continue;
+    }
+    var html = res.getContentText().replace(/\\u0026/g, '&').replace(/&amp;/g, '&');
+    var m = /https:\/\/www\.google\.com\/maps\/place\/[^"'\s<>\\]+/.exec(html);
+    return m ? parseCoords_(m[0]) : null;
+  }
+  return null;
+}
+
+// Ambil {lat, lng} dari link Google Maps. Pola: !3d!4d, @lat,lng, ?q= / ll= / query= / center=, atau teks "lat, lng".
+function parseCoords_(input) {
+  var s = str_(input);
+  if (!s) return null;
+  try { s = decodeURIComponent(s); } catch (err) { /* pakai teks asli */ }
+  var patterns = [
+    /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,
+    /@(-?\d+\.\d+),\s*(-?\d+\.\d+)/,
+    /[?&](?:q|ll|query|center)=(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/,
+    /^\s*(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)\s*$/
+  ];
+  for (var i = 0; i < patterns.length; i++) {
+    var m = s.match(patterns[i]);
+    if (!m) continue;
+    var lat = Number(m[1]), lng = Number(m[2]);
+    if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return { lat: lat, lng: lng };
+  }
+  return null;
 }
 
 // ---------- Utilitas ----------
@@ -251,6 +308,11 @@ function need_(v, name) {
   if (!s) throw httpError_(400, name + ' wajib diisi');
   if (s.length > 200) throw httpError_(400, name + ' terlalu panjang');
   return s;
+}
+
+// Baris lama bisa tersimpan sebagai Date. Diubah balik ke teks yyyy-MM-dd HH:mm:ss zona Jakarta.
+function tsText_(v) {
+  return v instanceof Date ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd HH:mm:ss') : str_(v);
 }
 
 function str_(v) {
