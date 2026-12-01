@@ -32,6 +32,16 @@ test('parseCoords_ membaca semua pola koordinat', () => {
   assert.equal(parseCoords_(''), null);
 });
 
+test('parseCoords_ membaca link search dan place dari alamat akhir link pendek', () => {
+  const { parseCoords_ } = load();
+  const search = parseCoords_('https://www.google.com/maps/search/3.637602,+98.602498?entry=gps&g_ep=abc');
+  assert.ok(Math.abs(search.lat - 3.637602) < 1e-9 && Math.abs(search.lng - 98.602498) < 1e-9, JSON.stringify(search));
+  const place = parseCoords_('https://www.google.com/maps/place/3.951030,97.363133/data=!4m6!3m5!1s0x0:0x0!8m2!3d3.9510300999999997!4d97.3631331');
+  assert.ok(Math.abs(place.lat - 3.95103) < 1e-6 && Math.abs(place.lng - 97.363133) < 1e-6, JSON.stringify(place));
+  const placeOnly = parseCoords_('https://www.google.com/maps/place/3.951030,97.363133/data=!4m6!3m5');
+  assert.deepEqual(placeOnly, { lat: 3.95103, lng: 97.363133 });
+});
+
 test('resolveMaps_ mengikuti redirect dan membaca koordinat dari Location', () => {
   const calls = [];
   const { resolveMaps_ } = load((url) => {

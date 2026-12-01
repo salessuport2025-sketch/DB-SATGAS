@@ -266,6 +266,8 @@ function parseCoords_(input) {
   var patterns = [
     /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,
     /@(-?\d+\.\d+),\s*(-?\d+\.\d+)/,
+    /\/maps\/search\/(-?\d+\.\d+)(?:,|\+|%20|\s)+(-?\d+\.\d+)/i,
+    /\/maps\/place\/(-?\d+\.\d+),\s*(-?\d+\.\d+)/,
     /[?&](?:q|ll|query|center)=(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/,
     /^\s*(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)\s*$/
   ];
