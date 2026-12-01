@@ -183,3 +183,47 @@ test('fillCoords_ berhenti saat batas waktu habis dan tidak memanggil resolusi',
   assert.equal(calls, 0);
   assert.equal(r.pending, 1);
 });
+
+test('readLocations_ membaca dari baris 7 dan hanya status Confirm ROS', () => {
+  const ctx = loadCtx();
+  const data = [
+    ['Confirm ROS', '', '', 'Modular A', 'https://maps.app.goo.gl/a', 'KM 1'], // baris 7
+    ['Takeout ROS', '', '', 'Modular A', 'https://maps.app.goo.gl/b', 'KM 2'], // dibuang: bukan Confirm ROS
+    ['Confirm ROS', '', '', 'Modular B', '', 'KM 3'],                          // baris 9
+    ['Confirm ROS', '', '', 'Modular B', '', ''],                              // dibuang: tanpa titik
+  ];
+  const calls = [];
+  ctx.SpreadsheetApp = {
+    openById: () => ({
+      getSheetByName: () => ({
+        getLastRow: () => 10,
+        getRange: (r, c, nr, nc) => { calls.push([r, c, nr, nc]); return { getValues: () => data.slice(0, nr) }; },
+      }),
+    }),
+  };
+  ctx.readExtra_ = () => [];
+  assert.deepEqual(plain(ctx.readLocations_()), [
+    { modular: 'Modular A', maps: 'https://maps.app.goo.gl/a', titik: 'KM 1' },
+    { modular: 'Modular B', maps: '', titik: 'KM 3' },
+  ]);
+  assert.deepEqual(calls, [[7, 6, 4, 6]], 'mulai baris 7, kolom F sampai K');
+});
+
+test('publicPoints_ menggabungkan foto walau spasi dan huruf besar berbeda, dan titik tanpa foto tetap ada', () => {
+  const ctx = loadCtx();
+  ctx.readLocations_ = () => [
+    { modular: 'Modular A', titik: 'KM 1', maps: '' },
+    { modular: 'Modular  A ', titik: 'km 1', maps: '' }, // duplikat setelah dinormalisasi, dibuang
+    { modular: 'Modular A', titik: 'KM 2', maps: '' },   // belum ada foto
+  ];
+  ctx.readResponses_ = () => [{
+    id: 'r1', timestamp: '2026-12-01 10:00:00', modular: 'MODULAR A', titik: 'Km  1',
+    links: { pra_ops: 'https://drive.google.com/open?id=ABC' }, status: { pra_ops: 'diterima' },
+  }];
+  ctx.readCoords_ = () => ({});
+  const out = plain(ctx.publicPoints_());
+  assert.equal(out.length, 2);
+  assert.deepEqual(out[0].areas.pra_ops, ['https://drive.google.com/thumbnail?id=ABC&sz=w1000']);
+  assert.deepEqual(out[1].areas.pra_ops, []);
+  assert.equal(out[1].lat, null);
+});
