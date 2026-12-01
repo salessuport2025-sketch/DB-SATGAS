@@ -270,7 +270,6 @@ function openLbList(urls, i) {
 
 function openPanel(p) {
   state.point = p;
-  $("panel-back").hidden = !SPBU_REF;
   $("panel-sub").textContent = p.modular || "";
   $("panel-title").textContent = p.titik || "(tanpa nama)";
   const { filled, total } = completeness(p);
@@ -289,7 +288,6 @@ function openPanel(p) {
 // Panel untuk tautan satu SPBU yang tidak cocok dengan titik mana pun.
 function showMissing() {
   $("panel").hidden = false;
-  $("panel-back").hidden = false;
   $("panel-sub").textContent = "";
   $("panel-title").textContent = "SPBU tidak ditemukan";
   $("panel-meta").textContent = "Tautan ini tidak cocok dengan titik mana pun. Kembali ke daftar untuk memilih SPBU.";
@@ -309,12 +307,6 @@ function closePanel() {
   state.selected = null;
   refreshHighlight();
   renderRecap();
-}
-
-// "← Kembali": di tautan satu SPBU kembali ke daftar lengkap, di peta cukup menutup panel.
-function backFromPanel() {
-  if (SPBU_REF) location.assign("/");
-  else closePanel();
 }
 
 // Tabel 6 kategori. Kategori kosong menulis "Belum ada dokumentasi". Klik baris membuka daftar fotonya.
@@ -457,7 +449,6 @@ $("tnext").addEventListener("click", () => { state.recapPage++; renderRecap(); }
 $("close").addEventListener("click", closePanel);
 $("catmodal-close").addEventListener("click", closeCatModal);
 $("catmodal").addEventListener("click", (e) => { if (e.target === $("catmodal")) closeCatModal(); });
-$("panel-back").addEventListener("click", backFromPanel);
 
 $("lb-close").addEventListener("click", closeLb);
 $("lb-prev").addEventListener("click", () => { state.lb--; showLb(); });

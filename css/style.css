@@ -278,8 +278,6 @@ td.empty { text-align: center; color: var(--ink-muted); padding: 24px 12px; curs
 /* ---------- Revisi: tombol kembali, tab baru, tautan satu SPBU ---------- */
 .btn-outline { background: var(--surface); color: var(--blue); border: 1px solid var(--blue); }
 .btn-outline:hover { background: var(--blue-soft); }
-.back-btn { display: block; margin: 0 0 6px; padding: 4px 0; border: 0; background: none; color: var(--blue); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-.back-btn:hover { text-decoration: underline; }
 
 /* Tautan satu SPBU (/?spbu=...): halaman penuh yang hanya berisi kartu titik itu */
 .single .wrap { display: none; }
@@ -324,8 +322,6 @@ td.empty { text-align: center; color: var(--ink-muted); padding: 24px 12px; curs
 
 /* ---------- Revisi: panel, strip foto, pop-up kategori, animasi rekap ---------- */
 .panel-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
-.panel-top .back-btn { margin: 0; }
-.panel-top .back-btn[hidden] { display: none; }
 .cat-hint { margin: 6px 0 0; font-size: 12px; }
 
 .strip {
