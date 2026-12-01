@@ -12,6 +12,7 @@ function load(fetchImpl = () => { throw new Error('tidak boleh fetch'); }) {
     UrlFetchApp: { fetch: (...a) => fetchImpl(...a) },
     CacheService: { getScriptCache: () => ({ get: (k) => cache.get(k) || null, put: (k, v) => cache.set(k, v) }) },
     Utilities: { formatDate: () => '' },
+    Logger: { log: () => {} },
   };
   vm.createContext(ctx);
   vm.runInContext(src + '\n;this.api = { parseCoords_, resolveMaps_, tsText_ };', ctx);
@@ -83,4 +84,47 @@ test('checkAdmin_ menerima master dan pusat HO, menolak lainnya', () => {
 test('tsText_ mengubah Date ke teks Jakarta dan membiarkan teks', () => {
   const ctx = load();
   assert.equal(ctx.tsText_('2026-12-01 10:00:00'), '2026-12-01 10:00:00');
+});
+
+// Cache dan log dicatat supaya perilaku null dan error bisa dicek.
+function loadWithCache(fetchImpl) {
+  const store = new Map();
+  const puts = [];
+  const logs = [];
+  const ctx = {
+    UrlFetchApp: { fetch: (...a) => fetchImpl(...a) },
+    CacheService: { getScriptCache: () => ({
+      get: (k) => (store.has(k) ? store.get(k) : null),
+      put: (k, v, ttl) => { puts.push({ k, v, ttl }); store.set(k, v); },
+    }) },
+    Logger: { log: (m) => logs.push(String(m)) },
+    Utilities: {},
+  };
+  vm.createContext(ctx);
+  vm.runInContext(src + '\n;this.resolve = resolveMaps_;', ctx);
+  return { resolve: (u) => JSON.parse(JSON.stringify(ctx.resolve(u) ?? null)), puts, logs };
+}
+
+test('resolveMaps_ tidak meng-cache hasil null, dan mencatat alasannya', () => {
+  const html = '<html>tanpa koordinat</html>';
+  const env = loadWithCache(() => ({ getResponseCode: () => 200, getHeaders: () => ({}), getContentText: () => html }));
+  assert.equal(env.resolve('https://maps.app.goo.gl/abc'), null);
+  assert.equal(env.puts.length, 0);
+  assert.ok(env.logs.some((m) => m.includes('tidak menemukan koordinat')));
+});
+
+test('resolveMaps_ meng-cache koordinat dengan kunci maps2 selama 6 jam', () => {
+  const env = loadWithCache(() => ({ getResponseCode: () => 200, getHeaders: () => ({}), getContentText: () => '' }));
+  const first = env.resolve('https://maps.google.com/?q=4.9,97.7');
+  assert.deepEqual(first, { lat: 4.9, lng: 97.7 });
+  assert.equal(env.puts.length, 1);
+  assert.equal(env.puts[0].k, 'maps2:https://maps.google.com/?q=4.9,97.7');
+  assert.equal(env.puts[0].ttl, 21600);
+});
+
+test('resolveMaps_ mencatat error UrlFetchApp dan mengembalikan null', () => {
+  const env = loadWithCache(() => { throw new Error('putus'); });
+  assert.equal(env.resolve('https://maps.app.goo.gl/abc'), null);
+  assert.equal(env.puts.length, 0);
+  assert.ok(env.logs.some((m) => m.includes('gagal') && m.includes('putus')));
 });

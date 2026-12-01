@@ -227,15 +227,23 @@ function readResponses_() {
 // ---------- Koordinat dari link Google Maps ----------
 
 // Hasil di-cache 6 jam. Link pendek (maps.app.goo.gl) diikuti redirect-nya sampai 5 kali.
+// Hanya hasil yang punya koordinat yang di-cache. Null tidak di-cache, supaya bisa dicoba lagi.
+// Awalan 'maps2:' membuang cache lama yang sempat menyimpan null.
 function resolveMaps_(url) {
   var s = str_(url);
   if (!s) return null;
   var cache = CacheService.getScriptCache();
-  var hit = cache.get('maps:' + s);
+  var hit = cache.get('maps2:' + s);
   if (hit) return JSON.parse(hit);
   var found = null;
-  try { found = resolveMapsUncached_(s); } catch (err) { found = null; }
-  cache.put('maps:' + s, JSON.stringify(found), 21600);
+  try {
+    found = resolveMapsUncached_(s);
+  } catch (err) {
+    Logger.log('resolveMaps_ gagal untuk ' + s + ': ' + err);
+    return null;
+  }
+  if (!found) Logger.log('resolveMaps_ tidak menemukan koordinat untuk ' + s);
+  if (found) cache.put('maps2:' + s, JSON.stringify(found), 21600);
   return found;
 }
 
@@ -245,6 +253,7 @@ function resolveMapsUncached_(url) {
     var direct = parseCoords_(cur);
     if (direct) return direct;
     var res = UrlFetchApp.fetch(cur, { followRedirects: false, muteHttpExceptions: true });
+    if (res.getResponseCode() >= 400) Logger.log('resolveMaps_ HTTP ' + res.getResponseCode() + ' untuk ' + cur);
     var headers = res.getHeaders();
     var loc = headers['Location'] || headers['location'];
     if (res.getResponseCode() >= 300 && res.getResponseCode() < 400 && loc) {
@@ -255,6 +264,7 @@ function resolveMapsUncached_(url) {
     var m = /https:\/\/www\.google\.com\/maps\/place\/[^"'\s<>\\]+/.exec(html);
     return m ? parseCoords_(m[0]) : null;
   }
+  Logger.log('resolveMaps_ melebihi batas redirect untuk ' + url);
   return null;
 }
 
