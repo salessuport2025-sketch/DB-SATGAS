@@ -179,7 +179,13 @@ dialog::backdrop { background: rgba(0, 0, 0, .45); }
   font-size: 12px;
 }
 .card-foto figcaption { padding: 8px; display: grid; gap: 6px; font-size: 12px; }
-.btn-terima { width: 100%; }
+.card-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.card-actions button { padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line, #ccd); background: #fff; cursor: pointer; font: inherit; }
+.card-actions .btn-diterima.is-on { background: var(--ok); color: #fff; border-color: var(--ok); }
+.card-actions .btn-ditolak.is-on { background: #c62828; color: #fff; border-color: #c62828; }
+.card-actions button:disabled { opacity: .6; cursor: default; }
+.card-foto.is-ditolak { opacity: .7; }
+td.ok { color: var(--ok); font-weight: 600; }
 
 #lightbox { width: min(1200px, 96vw); padding: 8px; background: #000; }
 #lightbox img { max-width: 100%; max-height: 85vh; display: block; margin: 0 auto; }

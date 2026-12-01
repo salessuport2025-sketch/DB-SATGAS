@@ -2,16 +2,16 @@
 (function (root) {
   'use strict';
 
-  var CATEGORIES = ['Pra Ops', 'Modular', 'Tenda Kemasan', 'Tempat Istirahat', 'Branding & Signed', 'Equipment Pendukung'];
+  var CATEGORIES = ['Pra Ops (Terra, Commisioning)', 'Modular', 'Tenda Kemasan', 'Tempat Istirahat (Tenda/Kontainer/Kontrakan)', 'Branding & Signed (Totem, Sign Jarak, Spanduk Roll Banner)', 'Equipment Pendukung'];
   var PAGE_SIZES = [25, 50, 100];
 
   // Backend mengirim kunci (pra_ops, dst.). Diubah ke label agar cocok dengan CATEGORIES.
   var KEY_TO_LABEL = {
-    pra_ops: 'Pra Ops',
+    pra_ops: 'Pra Ops (Terra, Commisioning)',
     modular: 'Modular',
     tenda: 'Tenda Kemasan',
-    istirahat: 'Tempat Istirahat',
-    branding: 'Branding & Signed',
+    istirahat: 'Tempat Istirahat (Tenda/Kontainer/Kontrakan)',
+    branding: 'Branding & Signed (Totem, Sign Jarak, Spanduk Roll Banner)',
     equipment: 'Equipment Pendukung'
   };
 
@@ -33,14 +33,18 @@
       var key = modular + '\u0001' + titik;
       if (!map.has(key)) {
         var diterima = {};
-        CATEGORIES.forEach(function (c) { diterima[c] = 0; });
-        map.set(key, { key: key, modular: modular, titik: titik, submisi: 0, diterima: diterima, items: [] });
+        var ada = {};
+        CATEGORIES.forEach(function (c) { diterima[c] = 0; ada[c] = 0; });
+        map.set(key, { key: key, modular: modular, titik: titik, submisi: 0, diterima: diterima, ada: ada, items: [] });
       }
       var row = map.get(key);
       row.submisi += 1;
       row.items.push(it);
       if (it.status === 'diterima' && Object.prototype.hasOwnProperty.call(row.diterima, it.kategori)) {
         row.diterima[it.kategori] += 1;
+      }
+      if (it.status !== 'ditolak' && Object.prototype.hasOwnProperty.call(row.ada, it.kategori)) {
+        row.ada[it.kategori] += 1;
       }
     });
     return Array.from(map.values()).sort(function (a, b) {
@@ -82,12 +86,23 @@
     }
   }
 
+  // Thumbnail Drive kadang belum siap untuk file baru. Cadangannya: file asli lewat uc?export=view (sama dengan js/core.js).
+  function driveFullUrl(url) {
+    var m = /drive\.google\.com\/thumbnail\?id=([\w-]+)/.exec(String(url || ''));
+    return m ? 'https://drive.google.com/uc?export=view&id=' + m[1] : '';
+  }
+
   // Login memakai cookie sesi (lihat /login). Kalau 401, sesi sudah habis.
   function request(url, init) {
     var headers = { 'Content-Type': 'application/json' };
     return fetch(url, Object.assign({}, init, { headers: headers })).then(function (res) {
       if (res.status === 401) { var e = new Error('Sesi habis'); e.status = 401; throw e; }
-      if (!res.ok) throw new Error('Server menolak permintaan (' + res.status + ')');
+      if (!res.ok) {
+        // Pesan dari server (field error) ditampilkan supaya penyebabnya terlihat. Kalau tidak ada, pakai kode status.
+        return res.json().catch(function () { return {}; }).then(function (body) {
+          throw new Error((body && body.error) || 'Server menolak permintaan (' + res.status + ')');
+        });
+      }
       return res.json().catch(function () { return {}; });
     });
   }
@@ -131,6 +146,7 @@
     paginate: paginate,
     fmtDate: fmtDate,
     safeImgUrl: safeImgUrl,
+    driveFullUrl: driveFullUrl,
     createClient: createClient
   };
 
@@ -169,9 +185,13 @@
       }
       pg.rows.forEach(function (r) {
         var open = function () { openGallery(r.key); };
-        var cells = [el('td', { class: 'sticky c1', text: r.modular }), el('td', { text: r.titik }), el('td', { class: 'num', text: String(r.submisi) })];
+        var sudah = c.CATEGORIES.filter(function (cat) { return r.ada[cat] > 0; }).length;
+        var cells = [el('td', { class: 'sticky c1', text: r.modular }), el('td', { text: r.titik }),
+          el('td', { class: 'num', text: sudah + '/' + c.CATEGORIES.length })];
         c.CATEGORIES.forEach(function (cat) {
-          cells.push(el('td', { class: 'num', text: String(r.diterima[cat]) }));
+          cells.push(r.ada[cat]
+            ? el('td', { class: 'num ok', text: '✓ ' + r.ada[cat] })
+            : el('td', { class: 'num muted', text: '–' }));
         });
         tbody.appendChild(el('tr', { tabindex: '0', on: { click: open, keydown: function (e) { if (e.key === 'Enter') open(); } } }, cells));
       });
@@ -193,21 +213,31 @@
       var src = c.safeImgUrl(it.foto_url);
       var diterima = it.status === 'diterima';
       var media = src
-        ? el('img', { src: src, alt: 'Foto ' + it.kategori + ' dari ' + (it.uploader || '-'), loading: 'lazy', on: { click: function () { openLightbox(src, this.alt); } } })
+        ? el('img', { src: src, alt: 'Foto ' + it.kategori + ' dari ' + (it.uploader || '-'), loading: 'lazy',
+          on: {
+            click: function () { openLightbox(this.src, this.alt); },
+            error: function () { var full = c.driveFullUrl(this.src); if (full && this.src !== full) this.src = full; }
+          } })
         : el('div', { class: 'noimg', text: 'Foto tidak tersedia' });
-      var btn = el('button', {
-        type: 'button',
-        class: 'btn-terima',
-        'aria-pressed': String(diterima),
-        text: diterima ? 'Diterima' : 'Tandai Diterima',
-        on: { click: function () { accept(it); } }
-      });
-      if (diterima || state.busy[it.id]) btn.disabled = true;
-      return el('figure', { class: 'card-foto' + (diterima ? ' is-diterima' : '') }, [
+      var ditolak = it.status === 'ditolak';
+      var mk = function (status, label) {
+        var on = it.status === status;
+        var b = el('button', {
+          type: 'button',
+          class: 'btn-' + status + (on ? ' is-on' : ''),
+          'aria-pressed': String(on),
+          text: label,
+          on: { click: function () { setStatus(it, status); } }
+        });
+        if (state.busy[it.id]) b.disabled = true;
+        return b;
+      };
+      var badge = diterima ? 'Diterima' : ditolak ? 'Ditolak' : 'Menunggu';
+      return el('figure', { class: 'card-foto' + (diterima ? ' is-diterima' : ditolak ? ' is-ditolak' : '') }, [
         media,
         el('figcaption', {}, [
-          el('div', { class: 'muted', text: (it.uploader || '-') + ' · ' + c.fmtDate(it.created_at) }),
-          btn
+          el('div', { class: 'muted', text: (it.uploader || '-') + ' · ' + c.fmtDate(it.created_at) + ' · ' + badge }),
+          el('div', { class: 'card-actions' }, [mk('diterima', 'Diterima'), mk('ditolak', 'Tolak')])
         ])
       ]);
     }
@@ -251,11 +281,10 @@
       $('gallery').showModal();
     }
 
-    // Tandai Diterima. Hanya satu arah, tidak ada Cabut. Tampilan langsung berubah, dikembalikan jika server menolak.
-    function accept(it) {
-      if (state.busy[it.id] || it.status === 'diterima') return;
+    // Diterima atau Tolak per foto. Tampilan langsung berubah, dikembalikan jika server menolak.
+    function setStatus(it, next) {
+      if (state.busy[it.id] || it.status === next) return;
       var prev = it.status;
-      var next = 'diterima';
       it.status = next;
       state.busy[it.id] = true;
       setGalleryMsg('');

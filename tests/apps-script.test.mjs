@@ -324,9 +324,11 @@ test('submit_ menulis baris seperti respons Google Form dan membuat header kalau
   assert.deepEqual(plain(ctx.submit_({ modular: 'Modular A', titik: 'KM 1', uploader: 'up-1', photos: { pra_ops: 'AAAA', modular: 'BBBB' } })), { id: 'uuid-1' });
   assert.deepEqual(plain(sheet.data[0]), [
     'Timestamp', 'Lokasi Modular Satgas', 'Gmaps Titik Satgas', 'Titik Satgas',
-    'Foto 1 - Pra Ops', 'Foto 2 - Modular', 'Foto 3 - Tenda Kemasan', 'Foto 4 - Tempat Istirahat', 'Foto 5 - Branding & Signed', 'Foto 6 - Equipment Pendukung',
+    'Foto 1 - Pra Ops (Terra, Commisioning)', 'Foto 2 - Modular', 'Foto 3 - Tenda Kemasan', 'Foto 4 - Tempat Istirahat (Tenda/Kontainer/Kontrakan)',
+    'Foto 5 - Branding & Signed (Totem, Sign Jarak, Spanduk Roll Banner)', 'Foto 6 - Equipment Pendukung',
     'Uploader', 'ID',
-    'Status Pra Ops', 'Status Modular', 'Status Tenda Kemasan', 'Status Tempat Istirahat', 'Status Branding & Signed', 'Status Equipment Pendukung',
+    'Status Pra Ops (Terra, Commisioning)', 'Status Modular', 'Status Tenda Kemasan', 'Status Tempat Istirahat (Tenda/Kontainer/Kontrakan)',
+    'Status Branding & Signed (Totem, Sign Jarak, Spanduk Roll Banner)', 'Status Equipment Pendukung',
   ]);
   assert.deepEqual(plain(sheet.data[1]), [
     '2026-12-01 10:00:00', 'Modular A', '', 'KM 1',

@@ -11,8 +11,11 @@ var WS_STATUS_TITIK = 'Confirm ROS'; // hanya titik dengan status ini yang tampi
 var DRIVE_ROOT_ID = '1e0A4Vmaw4RTur7cikjjo55_VqjG-_fw-';
 var CATEGORIES = ['pra_ops', 'modular', 'tenda', 'istirahat', 'branding', 'equipment'];
 // Label kategori seperti di respons Google Form (Foto 1 - Pra Ops, dst).
-var CATEGORY_LABELS = { pra_ops: 'Pra Ops', modular: 'Modular', tenda: 'Tenda Kemasan', istirahat: 'Tempat Istirahat',
-  branding: 'Branding & Signed', equipment: 'Equipment Pendukung' };
+var CATEGORY_LABELS = { pra_ops: 'Pra Ops (Terra, Commisioning)', modular: 'Modular', tenda: 'Tenda Kemasan',
+  istirahat: 'Tempat Istirahat (Tenda/Kontainer/Kontrakan)', branding: 'Branding & Signed (Totem, Sign Jarak, Spanduk Roll Banner)',
+  equipment: 'Equipment Pendukung' };
+// Nama lama di header sheet yang sudah ada. Dibaca sebagai alias supaya kolom lama tetap ketemu dan tidak ditambah ulang.
+var OLD_CATEGORY_LABELS = { pra_ops: 'Pra Ops', istirahat: 'Tempat Istirahat', branding: 'Branding & Signed' };
 // Layout sheet response, mengikuti respons Google Form: Timestamp, Lokasi Modular Satgas, Gmaps Titik Satgas (link Maps
 // dari WS kolom J, hanya dibaca), Titik Satgas, Foto 1-6 (link file Drive; satu sel bisa berisi beberapa link dipisah
 // baris baru), Uploader, ID, lalu Status per kategori (dipakai adminAccept_).
@@ -167,7 +170,9 @@ function mine_(p) {
 
 // Kategori diterima dalam bentuk kunci (pra_ops) atau label tampilan (Pra Ops), lalu dinormalkan ke kunci.
 var LABELS = { 'Pra Ops': 'pra_ops', 'Modular': 'modular', 'Tenda Kemasan': 'tenda',
-  'Tempat Istirahat': 'istirahat', 'Branding & Signed': 'branding', 'Equipment Pendukung': 'equipment' };
+  'Tempat Istirahat': 'istirahat', 'Branding & Signed': 'branding', 'Equipment Pendukung': 'equipment',
+  'Pra Ops (Terra, Commisioning)': 'pra_ops', 'Tempat Istirahat (Tenda/Kontainer/Kontrakan)': 'istirahat',
+  'Branding & Signed (Totem, Sign Jarak, Spanduk Roll Banner)': 'branding' };
 
 function kategoriKey_(v) {
   var s = str_(v);
@@ -190,7 +195,7 @@ function adminSubmissions_(p) {
     cats.forEach(function (c) {
       linksOf_(o.links[c]).forEach(function (link) {
         out.push({ id: o.id, created_at: isoTime_(o.timestamp), modular: o.modular, titik: o.titik, uploader: o.uploader,
-          kategori: c, foto_url: link, status: o.status[c] });
+          kategori: c, foto_url: thumb_(link, 'w1000') || link, status: o.status[c] });
       });
     });
   });
@@ -201,7 +206,7 @@ function adminAccept_(p) {
   var kategori = kategoriKey_(p.kategori);
   var status = str_(p.status);
   if (!kategori) throw httpError_(400, 'kategori tidak valid');
-  if (status !== 'diterima') throw httpError_(400, 'status tidak valid');
+  if (status !== 'diterima' && status !== 'ditolak') throw httpError_(400, 'status tidak valid');
   var row = readResponses_().filter(function (o) { return o.id === str_(p.id); })[0];
   if (!row) throw httpError_(404, 'id tidak ditemukan');
   if (!row.links[kategori]) throw httpError_(400, 'tidak ada foto ' + kategori + ' untuk id ini');
@@ -233,6 +238,7 @@ function publicPoints_() {
       var foto = [];
       rows.forEach(function (o) {
         linksOf_(o.links[c]).forEach(function (link) {
+          if (o.status[c] === 'ditolak') return; // foto yang ditolak admin tidak tampil di publik
           foto.push({ url: thumb_(link, 'w1000'), status: o.status[c] === 'diterima' ? 'diterima' : 'menunggu' });
         });
       });
@@ -288,7 +294,13 @@ function legacyLayout_() {
 // Peta kolom (indeks mulai 0) dari baris header. Nama yang tidak ada bernilai -1 dan masuk missing.
 function layoutFrom_(header) {
   var names = header.map(normHead_);
-  var at = function (name) { return names.indexOf(normHead_(name)); };
+  var at = function (name) {
+    var i = names.indexOf(normHead_(name));
+    if (i < 0) Object.keys(OLD_CATEGORY_LABELS).forEach(function (c) {
+      if (i < 0 && name.indexOf(CATEGORY_LABELS[c]) >= 0) i = names.indexOf(normHead_(name.split(CATEGORY_LABELS[c]).join(OLD_CATEGORY_LABELS[c])));
+    });
+    return i;
+  };
   if (at('Titik Satgas') < 0 || at('Lokasi Modular Satgas') < 0) return legacyLayout_();
   return {
     named: true,

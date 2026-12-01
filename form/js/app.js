@@ -3,11 +3,11 @@
 import { MAX_PHOTOS, countPhotos, enqueueFiles, payloadPhotos, slotRoom } from './photos.js';
 
 const SLOTS = [
-  { key: 'pra_ops', title: 'Pra Ops', items: 'Terra, Commisioning' },
+  { key: 'pra_ops', title: 'Pra Ops (Terra, Commisioning)', items: '' },
   { key: 'modular', title: 'Modular', items: '' },
   { key: 'tenda', title: 'Tenda Kemasan', items: '' },
-  { key: 'istirahat', title: 'Tempat Istirahat', items: 'Tenda, Kontainer, Kontrakan' },
-  { key: 'branding', title: 'Branding & Signed', items: 'Totem, Sign Jarak, Spanduk Roll Banner' },
+  { key: 'istirahat', title: 'Tempat Istirahat (Tenda/Kontainer/Kontrakan)', items: '' },
+  { key: 'branding', title: 'Branding & Signed (Totem, Sign Jarak, Spanduk Roll Banner)', items: '' },
   { key: 'equipment', title: 'Equipment Pendukung', items: '' },
 ];
 const FW = 800, FH = 600; // ukuran kotak crop (rasio 4:3), dalam piksel canvas pratinjau

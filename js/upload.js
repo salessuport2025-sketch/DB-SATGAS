@@ -53,6 +53,8 @@ function el(tag, props = {}, ...kids) {
 }
 
 const labelOf = (key) => CATEGORIES.find(([k]) => k === key)[1];
+// Nama file contoh di assets/contoh/ (16:9), satu per kategori.
+const EXAMPLE = { pra_ops: "pra_ops", modular: "modular", tenda: "tenda", istirahat: "istirahat", branding: "branding", equipment: "equipment" };
 
 function render() {
   if (!st) return;
@@ -125,7 +127,7 @@ function catView() {
     back,
     el("div", { className: "up-example" },
       el("p", { className: "up-example-title", textContent: "Contoh Pengambilan Gambar" }),
-      el("div", { className: "up-example-box", textContent: "Contoh gambar (sementara)" })),
+      el("img", { className: "up-example-img", src: `/assets/contoh/${EXAMPLE[st.cat]}.jpg`, alt: `Contoh pengambilan gambar ${labelOf(st.cat)}`, loading: "lazy" })),
     el("div", { className: "up-add-row" }, addCamera, addGallery),
     el("p", { className: "up-hint", textContent: "Foto dipotong 16:9 dan dirapikan otomatis." }),
     el("p", { className: "up-count", textContent: `${st.draft.length} dari ${MAX_PHOTOS} foto` }),

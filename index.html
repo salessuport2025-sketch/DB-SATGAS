@@ -37,16 +37,19 @@
       <span class="kpi-label">Titik di peta</span>
       <strong id="kpi-map">–</strong>
       <span class="kpi-sub">punya koordinat</span>
+      <span class="kpi-bar" aria-hidden="true"><i id="kpi-bar-map"></i></span>
     </article>
     <article class="kpi kpi-green">
       <span class="kpi-label">Lengkap 6 kategori</span>
       <strong id="kpi-full">–</strong>
       <span class="kpi-sub">semua kategori ada foto</span>
+      <span class="kpi-bar" aria-hidden="true"><i id="kpi-bar-full"></i></span>
     </article>
     <article class="kpi kpi-red">
       <span class="kpi-label">Belum ada foto</span>
       <strong id="kpi-none">–</strong>
       <span class="kpi-sub">belum ada dokumentasi</span>
+      <span class="kpi-bar" aria-hidden="true"><i id="kpi-bar-none"></i></span>
     </article>
   </section>
 
@@ -102,6 +105,11 @@
 </main>
 
 <aside id="panel" class="panel" hidden aria-labelledby="panel-title">
+  <div class="panel-top">
+    <button id="close" class="icon-btn" type="button" aria-label="Tutup panel">×</button>
+    <button id="panel-back" class="back-btn" type="button" hidden>← Kembali</button>
+    <a id="panel-newtab" class="btn btn-outline btn-sm" target="_blank" rel="noopener">Buka di tab baru</a>
+  </div>
   <div class="panel-head">
     <div class="panel-titles">
       <button id="panel-back" class="back-btn" type="button">← Kembali</button>
@@ -114,7 +122,6 @@
     <div class="panel-actions">
       <a id="panel-newtab" class="btn btn-outline btn-sm" target="_blank" rel="noopener">Buka di tab baru</a>
       <button id="panel-add" class="btn btn-primary btn-sm" type="button">Tambah dokumentasi</button>
-      <button id="close" class="icon-btn" type="button" aria-label="Tutup panel">×</button>
     </div>
   </div>
 
@@ -126,18 +133,27 @@
       <tbody id="cat-rows"></tbody>
     </table>
   </div>
+  <p class="muted cat-hint">Klik kategori untuk melihat fotonya.</p>
 
   <div class="grid-head">
-    <h3 id="grid-title" class="grid-title"></h3>
+    <h3 id="grid-title" class="grid-title">Semua foto</h3>
     <span id="count" class="muted"></span>
   </div>
-  <div id="grid" class="grid"></div>
-  <nav class="pager" aria-label="Halaman foto">
-    <button id="prev" type="button">‹ Sebelumnya</button>
-    <span id="pageinfo" class="muted"></span>
-    <button id="next" type="button">Berikutnya ›</button>
-  </nav>
+  <div id="strip" class="strip" role="list" aria-label="Semua foto SPBU"></div>
 </aside>
+
+<div id="catmodal" class="catmodal" hidden role="dialog" aria-modal="true" aria-labelledby="catmodal-title">
+  <div class="catmodal-box">
+    <header class="catmodal-head">
+      <div>
+        <p id="catmodal-sub" class="catmodal-sub"></p>
+        <h2 id="catmodal-title" class="catmodal-title"></h2>
+      </div>
+      <button id="catmodal-close" class="catmodal-x" type="button" aria-label="Tutup daftar foto">×</button>
+    </header>
+    <div id="catmodal-grid" class="catmodal-grid"></div>
+  </div>
+</div>
 
 <div id="lb" class="lb" hidden role="dialog" aria-modal="true" aria-label="Pratinjau foto">
   <button id="lb-close" class="icon-btn lb-close" type="button" aria-label="Tutup">×</button>
