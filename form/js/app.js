@@ -1,5 +1,7 @@
 // Form publik upload foto Satgas. Tanpa build, tanpa login.
 // Kontrak API: GET /api/locations, POST /api/spbu, POST /api/submit, GET /api/mine
+import { MAX_PHOTOS, countPhotos, enqueueFiles, payloadPhotos, slotRoom } from './photos.js';
+
 const SLOTS = [
   { key: 'pra_ops', title: 'Pra Ops', items: 'Terra, Commisioning' },
   { key: 'modular', title: 'Modular', items: '' },
@@ -12,7 +14,8 @@ const FW = 800, FH = 600; // ukuran kotak crop (rasio 4:3), dalam piksel canvas 
 const OUT_W = 1600, OUT_H = 1200; // hasil akhir, sisi panjang ~1600px
 
 const $ = (id) => document.getElementById(id);
-const state = { locations: [], photos: {}, uploader: getUploaderId(), crop: null };
+// photos: kategori -> daftar data URL JPEG (maks MAX_PHOTOS). queue: foto yang menunggu crop, {slot, file}.
+const state = { locations: [], photos: {}, queue: [], opening: false, uploader: getUploaderId(), crop: null };
 
 // Mode embed: dipanggil dari popup "Tambah foto" di dashboard lewat iframe (?embed=1).
 // Kalau modular dan titik ikut dikirim, lokasi dikunci. Tanpa parameter, form berjalan seperti biasa.
@@ -107,26 +110,42 @@ function renderCards() {
 }
 
 function slotCard(s) {
-  const thumb = document.createElement('div');
-  thumb.className = 'thumb';
-  const url = state.photos[s.key];
-  if (url) {
-    thumb.classList.add('has');
-    thumb.append(Object.assign(document.createElement('img'), { src: url, alt: s.title, style: 'width:100%;height:100%;object-fit:cover' }));
-  } else {
-    thumb.textContent = 'Belum ada foto';
+  const list = state.photos[s.key] || [];
+  const queued = state.queue.filter((q) => q.slot === s.key).length;
+  const left = slotRoom(state.photos, s.key) - queued; // masih boleh tambah berapa foto
+
+  const thumbs = document.createElement('div');
+  thumbs.className = 'thumbs';
+  if (!list.length) {
+    const empty = document.createElement('div');
+    empty.className = 'thumb';
+    empty.textContent = 'Belum ada foto';
+    thumbs.append(empty);
   }
+  list.forEach((url, i) => {
+    const thumb = document.createElement('div');
+    thumb.className = 'thumb has';
+    const img = Object.assign(document.createElement('img'), { src: url, alt: `${s.title} ${i + 1}` });
+    const del = Object.assign(document.createElement('button'), { type: 'button', className: 'thumb-x', textContent: '×' });
+    del.setAttribute('aria-label', `Hapus foto ${i + 1} ${s.title}`);
+    del.addEventListener('click', () => { list.splice(i, 1); renderCards(); });
+    thumb.append(img, del);
+    thumbs.append(thumb);
+  });
 
   const pick = (capture) => {
     const label = document.createElement('label');
-    label.className = 'btn';
+    label.className = 'btn' + (left > 0 ? '' : ' disabled');
     label.append(capture ? '📷 Kamera' : '🖼 Galeri');
-    const input = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*', className: 'sr' });
+    // Kamera mengambil satu foto per kali. Galeri boleh pilih beberapa sekaligus.
+    const input = Object.assign(document.createElement('input'), {
+      type: 'file', accept: 'image/*', className: 'sr', multiple: !capture, disabled: left <= 0,
+    });
     if (capture) input.setAttribute('capture', 'environment');
     input.addEventListener('change', () => {
-      const file = input.files[0];
+      const files = Array.from(input.files || []);
       input.value = '';
-      if (file) openCropper(s.key, file);
+      addFiles(s.key, files);
     });
     label.append(input);
     return label;
@@ -138,36 +157,57 @@ function slotCard(s) {
 
   const card = document.createElement('div');
   card.className = 'pcard';
-  const h = Object.assign(document.createElement('h3'), { textContent: s.title });
-  card.append(h);
+  card.append(Object.assign(document.createElement('h3'), { textContent: s.title }));
   if (s.items) card.append(Object.assign(document.createElement('div'), { className: 'items', textContent: s.items }));
-  card.append(thumb, btns);
-  if (url) {
-    const del = Object.assign(document.createElement('button'), { type: 'button', className: 'link', textContent: 'Hapus foto' });
-    del.addEventListener('click', () => { delete state.photos[s.key]; renderCards(); });
-    card.append(del);
-  }
+  card.append(
+    thumbs,
+    Object.assign(document.createElement('div'), { className: 'count', textContent: `${list.length} dari ${MAX_PHOTOS} foto` }),
+    btns,
+  );
   return card;
 }
 
+// Foto yang dipilih masuk antrean, lalu dibuka satu per satu di editor crop.
+function addFiles(slot, files) {
+  if (!files.length) return;
+  const r = enqueueFiles(state.queue, state.photos, slot, files);
+  state.queue = r.queue;
+  if (r.skipped) setMsg('form-msg', `Maksimal ${MAX_PHOTOS} foto per kategori. ${r.skipped} foto tidak ditambahkan.`, true);
+  else setMsg('form-msg', '');
+  renderCards();
+  nextCrop();
+}
+
 // ---------- Editor crop ----------
+// Satu editor terbuka pada satu waktu. Foto berikutnya dibuka setelah "Pakai foto" atau "Batal".
+function nextCrop() {
+  if (state.crop || state.opening || !state.queue.length) return;
+  const next = state.queue.shift();
+  state.opening = true;
+  openCropper(next.slot, next.file);
+}
+
 function openCropper(slot, file) {
   const url = URL.createObjectURL(file);
   const img = new Image();
   img.onload = () => {
     URL.revokeObjectURL(url);
+    state.opening = false;
     const s0 = Math.max(FW / img.naturalWidth, FH / img.naturalHeight);
     state.crop = { slot, img, s0, zoom: 1, ox: 0, oy: 0 };
     state.crop.ox = FW / 2 - (img.naturalWidth * s0) / 2;
     state.crop.oy = FH / 2 - (img.naturalHeight * s0) / 2;
     $('zoom').value = '1';
     clampCrop();
+    $('crop-info').textContent = state.queue.length ? `${state.queue.length} foto lagi menunggu di antrean.` : '';
     $('cropper').hidden = false;
     drawCrop();
   };
   img.onerror = () => {
     URL.revokeObjectURL(url);
+    state.opening = false;
     setMsg('form-msg', 'Foto tidak bisa dibuka. Coba foto lain.', true);
+    nextCrop(); // lewati berkas yang rusak, lanjut ke antrean
   };
   img.src = url;
 }
@@ -232,10 +272,12 @@ function finishCrop() {
   ctx.drawImage(c.img, c.ox * k, c.oy * k, c.img.naturalWidth * sc * k, c.img.naturalHeight * sc * k);
   ctx.filter = 'none';
   sharpen(ctx, OUT_W, OUT_H);
-  state.photos[c.slot] = out.toDataURL('image/jpeg', 0.85);
+  const list = state.photos[c.slot] || (state.photos[c.slot] = []);
+  if (list.length < MAX_PHOTOS) list.push(out.toDataURL('image/jpeg', 0.85));
   state.crop = null;
   $('cropper').hidden = true;
   renderCards();
+  nextCrop();
 }
 
 (function bindCrop() {
@@ -261,6 +303,7 @@ function finishCrop() {
   $('crop-cancel').addEventListener('click', () => {
     state.crop = null;
     $('cropper').hidden = true;
+    nextCrop(); // hanya foto ini yang dibatalkan
   });
 })();
 
@@ -301,7 +344,7 @@ $('btn-add-save').addEventListener('click', async () => {
 // ---------- Kirim ----------
 $('btn-submit').addEventListener('click', () => {
   const loc = findLocation();
-  const n = Object.keys(state.photos).length;
+  const n = countPhotos(state.photos);
   if (!loc) return setMsg('form-msg', 'Pilih Lokasi Modular dan Titik dari daftar, atau tambah SPBU baru.', true);
   if (!n) return setMsg('form-msg', 'Pilih minimal satu foto.', true);
   $('confirm-text').textContent = `Kirim ${n} foto untuk ${loc.titik} (${loc.modular})?`;
@@ -313,10 +356,8 @@ $('confirm-no').addEventListener('click', () => { $('confirm').hidden = true; })
 $('confirm-yes').addEventListener('click', async () => {
   const btn = $('confirm-yes');
   const loc = findLocation();
-  const photos = {};
-  for (const s of SLOTS) {
-    if (state.photos[s.key]) photos[s.key] = state.photos[s.key].split(',')[1]; // hanya base64 JPEG
-  }
+  // Per kategori: daftar base64 JPEG (tanpa awalan data:), satu atau beberapa foto.
+  const photos = payloadPhotos(state.photos, SLOTS.map((s) => s.key));
   btn.disabled = true;
   try {
     const res = await fetch('/api/submit', {
@@ -338,6 +379,7 @@ $('confirm-yes').addEventListener('click', async () => {
 
 $('done-again').addEventListener('click', () => {
   state.photos = {};
+  state.queue = [];
   renderCards();
   $('done').hidden = true;
   setMsg('form-msg', '');
@@ -347,6 +389,7 @@ $('done-again').addEventListener('click', () => {
 $('done-exit').addEventListener('click', () => {
   if (EMBED) return notifyParent('close'); // popup dashboard yang menutup, bukan form
   state.photos = {};
+  state.queue = [];
   $('modular').value = '';
   $('titik').value = '';
   renderLists();
