@@ -128,3 +128,58 @@ test('resolveMaps_ mencatat error UrlFetchApp dan mengembalikan null', () => {
   assert.equal(env.puts.length, 0);
   assert.ok(env.logs.some((m) => m.includes('gagal') && m.includes('putus')));
 });
+
+// Konteks dengan fungsi yang bisa diganti per tes (readLocations_, readResponses_, dst).
+function loadCtx() {
+  const ctx = {
+    UrlFetchApp: { fetch: () => { throw new Error('tidak boleh fetch'); } },
+    CacheService: { getScriptCache: () => ({ get: () => null, put: () => {} }) },
+    Logger: { log: () => {} },
+    Utilities: { formatDate: () => '' },
+  };
+  vm.createContext(ctx);
+  vm.runInContext(src, ctx);
+  return ctx;
+}
+const plain = (x) => JSON.parse(JSON.stringify(x));
+
+test('publicPoints_ mengembalikan semua titik WS, termasuk yang belum punya foto', () => {
+  const ctx = loadCtx();
+  ctx.readLocations_ = () => [
+    { modular: 'MOR I', titik: 'KM 1', maps: 'https://maps.app.goo.gl/a' },
+    { modular: 'MOR I', titik: 'KM 2', maps: '' },
+    { modular: 'MOR I', titik: 'KM 1', maps: 'https://maps.app.goo.gl/a' },
+  ];
+  ctx.readResponses_ = () => [];
+  ctx.readCoords_ = () => ({ 'https://maps.app.goo.gl/a': { lat: 1, lng: 2 } });
+  const out = plain(ctx.publicPoints_());
+  assert.equal(out.length, 2, 'duplikat dibuang, titik tanpa foto tetap ada');
+  assert.deepEqual([out[0].lat, out[0].lng], [1, 2]);
+  assert.equal(out[1].lat, null);
+  assert.deepEqual(out[1].areas.pra_ops, []);
+});
+
+test('fillCoords_ melewati yang sudah ada, dan menyimpan hasil baru ke tab coords', () => {
+  const ctx = loadCtx();
+  const written = [];
+  ctx.readCoords_ = () => ({ 'https://a': { lat: 1, lng: 1 } });
+  ctx.coordsSheet_ = () => ({ getLastRow: () => 1, getRange: () => ({ setValues: (v) => written.push(...v) }) });
+  ctx.resolveMaps_ = (u) => (u === 'https://b' ? { lat: 3, lng: 4 } : null);
+  const locs = [{ maps: 'https://a' }, { maps: 'https://b' }, { maps: 'https://c' }, { maps: 'https://b' }];
+  const r = plain(ctx.fillCoords_(locs, 100000, true));
+  assert.deepEqual(plain(written), [['https://b', 3, 4]]);
+  assert.equal(r.saved, 1);
+  assert.equal(r.pending, 1);
+  assert.equal(r.total, 3);
+});
+
+test('fillCoords_ berhenti saat batas waktu habis dan tidak memanggil resolusi', () => {
+  const ctx = loadCtx();
+  let calls = 0;
+  ctx.readCoords_ = () => ({});
+  ctx.coordsSheet_ = () => ({ getLastRow: () => 1, getRange: () => ({ setValues: () => {} }) });
+  ctx.resolveMaps_ = () => { calls++; return { lat: 1, lng: 1 }; };
+  const r = plain(ctx.fillCoords_([{ maps: 'https://x' }], -1, true));
+  assert.equal(calls, 0);
+  assert.equal(r.pending, 1);
+});
