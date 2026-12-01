@@ -186,7 +186,7 @@ test('fillCoords_ melewati yang sudah ada, dan menyimpan hasil baru ke tab coord
   ctx.coordsFor_ = (u) => (u === 'https://b' ? { ok: true, lat: 3, lng: 4 } : { ok: false, reason: 'tidak ada' });
   const locs = [{ maps: 'https://a' }, { maps: 'https://b' }, { maps: 'https://c' }, { maps: 'https://b' }];
   const r = plain(ctx.fillCoords_(locs, 100000, true));
-  assert.deepEqual(plain(written), [['https://b', 3, 4]]);
+  assert.deepEqual(plain(written), [['https://b', 3, 4, '']]);
   assert.equal(r.saved, 1);
   assert.equal(r.pending, 1);
   assert.equal(r.total, 3);
@@ -542,7 +542,7 @@ test('warmCoords_ mengembalikan ringkasan dan alasan per link yang gagal, serta 
   assert.equal(out.noLink, 1);
   assert.deepEqual(out.failed.map((f) => [f.titik, f.reason, f.code, f.finalUrl]),
     [['KM 2', 'tidak menemukan koordinat di halaman', 200, 'https://maps.app.goo.gl/no']]);
-  assert.deepEqual(plain(written), [['https://maps.app.goo.gl/ok', 4.9, 97.7]]);
+  assert.deepEqual(plain(written), [['https://maps.app.goo.gl/ok', 4.9, 97.7, '']]);
   assert.ok(logs.some((m) => m.includes('warmCoords total=2 saved=1 pending=1 gagal=1')), logs.join('\n'));
   assert.ok(logs.some((m) => m.includes('KM 2') && m.includes('HTTP 200')), logs.join('\n'));
 });
@@ -575,9 +575,9 @@ test('saveCoords_ menulis lewat link WS, mengganti yang sudah ada, dan melaporka
   ] });
   assert.deepEqual(plain(sheet.data), [
     ['link', 'lat', 'lng'],
-    ['https://maps.app.goo.gl/x', 3.6, 98.6],
-    ['https://other.test', 5, 6],
-    ['https://maps.app.goo.gl/baru', 1.5, 2.5],
+    ['https://maps.app.goo.gl/x', 3.6, 98.6, 'KM 41'], // nama titik dari WS, bukan ejaan input
+    ['https://other.test', 5, 6, ''],
+    ['https://maps.app.goo.gl/baru', 1.5, 2.5, ''],
   ]);
 });
 
@@ -634,24 +634,29 @@ test('koordinat pusat peta ditolak dan tidak masuk cache', () => {
   assert.equal(env.puts.length, 0);
 });
 
-test('readCoords_ membaca angka koma desimal, dan melewati link rute serta koordinat pusat peta', () => {
+test('readCoords_ membaca angka koma desimal, menyimpan link rute dan nama titik, dan melewati koordinat pusat peta', () => {
   const ctx = loadCtx();
   ctx.coordsSheet_ = () => fakeSheet([
-    ['link', 'lat', 'lng'],
-    ['https://maps.app.goo.gl/a', '-6,2', '106,8'],
-    ['https://maps.app.goo.gl/b', 0.4126382, 100.8438019],
-    ['https://www.google.com/maps/dir/A/B', 1, 2],
-    ['https://maps.app.goo.gl/c', '', '5'],
-    ['https://maps.app.goo.gl/d', 3.6, 98.6],
+    ['link', 'lat', 'lng', 'titik'],
+    ['https://maps.app.goo.gl/a', '-6,2', '106,8', ''],
+    ['https://maps.app.goo.gl/b', 0.4126382, 100.8438019, ''],
+    ['https://www.google.com/maps/dir/A/B', 1, 2, 'KM 36 A'],
+    ['https://maps.app.goo.gl/c', '', '5', ''],
+    ['https://maps.app.goo.gl/d', 3.6, 98.6, '  km  41 '],
+    ['', 2, 3, 'KM 50'],
   ]);
   assert.deepEqual(plain(ctx.readCoords_()), {
     'https://maps.app.goo.gl/a': { lat: -6.2, lng: 106.8 },
+    'https://www.google.com/maps/dir/A/B': { lat: 1, lng: 2 },
+    'titik:km 36 a': { lat: 1, lng: 2 },
     'https://maps.app.goo.gl/d': { lat: 3.6, lng: 98.6 },
+    'titik:km 41': { lat: 3.6, lng: 98.6 },
+    'titik:km 50': { lat: 2, lng: 3 },
   });
 });
 
-test('saveCoords_ menolak koordinat pusat peta dan link rute', () => {
-  const sheet = fakeSheet([['link', 'lat', 'lng']]);
+test('saveCoords_ menolak koordinat pusat peta, dan menerima link rute sebagai input manual dengan nama titik', () => {
+  const sheet = fakeSheet([['link', 'lat', 'lng', 'titik']]);
   const ctx = loadCtx();
   ctx.coordsSheet_ = () => sheet;
   ctx.readLocations_ = () => [{ modular: 'A', titik: 'KM 1', maps: 'https://www.google.com/maps/dir/A/B' }];
@@ -660,10 +665,64 @@ test('saveCoords_ menolak koordinat pusat peta dan link rute', () => {
     { titik: 'KM 1', lat: 1, lng: 2 },
     { maps: 'https://maps.app.goo.gl/y', lat: 1, lng: 2 },
   ] }));
-  assert.equal(out.saved, 1);
+  assert.equal(out.saved, 2);
   assert.deepEqual(out.skipped, [
     { titik: 'https://maps.app.goo.gl/x', reason: 'lat/lng tidak valid' },
-    { titik: 'KM 1', reason: 'link rute (/maps/dir/), bukan titik' },
   ]);
-  assert.deepEqual(plain(sheet.data.slice(1)), [['https://maps.app.goo.gl/y', 1, 2]]);
+  assert.deepEqual(plain(sheet.data), [
+    ['link', 'lat', 'lng', 'titik'],
+    ['https://www.google.com/maps/dir/A/B', 1, 2, 'KM 1'],
+    ['https://maps.app.goo.gl/y', 1, 2, ''],
+  ]);
+});
+
+test('KM 36 A: link WS berupa link rute dicocokkan lewat nama titik di tab coords, tanpa resolusi', () => {
+  const ctx = loadCtx();
+  ctx.coordsSheet_ = () => fakeSheet([
+    ['link', 'lat', 'lng', 'titik'],
+    ['', 0.5, 101.2, 'KM 36 A'],
+  ]);
+  ctx.readLocations_ = () => [{ modular: 'Riau 1', titik: 'KM 36 A', maps: 'https://www.google.com/maps/dir/A/B/@0.4,101.1,12z' }];
+  ctx.readResponses_ = () => [];
+  ctx.coordsFor_ = () => { throw new Error('tidak boleh resolusi'); };
+  const out = plain(ctx.publicPoints_());
+  assert.deepEqual([out[0].lat, out[0].lng], [0.5, 101.2]);
+});
+
+test('link rute tanpa baris di tab coords tetap ditolak lewat resolusi otomatis', () => {
+  const ctx = loadCtx();
+  ctx.coordsSheet_ = () => fakeSheet([['link', 'lat', 'lng', 'titik']]);
+  const locs = [{ modular: 'Riau 1', titik: 'KM 36 A', maps: 'https://www.google.com/maps/dir/A/B' }];
+  const r = plain(ctx.fillCoords_(locs, 100000, true));
+  assert.equal(r.failedCount, 1);
+  assert.equal(r.saved, 0);
+  assert.match(r.failed[0].reason, /rute/);
+});
+
+test('saveCoords_ menyimpan titik ke kolom D dan membiarkan D yang sudah ada kalau input tidak mengisinya', () => {
+  const sheet = fakeSheet([
+    ['link', 'lat', 'lng', 'titik'],
+    ['https://maps.app.goo.gl/x', 1, 2, 'KM 41'],
+  ]);
+  const ctx = loadCtx();
+  ctx.coordsSheet_ = () => sheet;
+  ctx.readLocations_ = () => [{ modular: 'Sumut 1', titik: 'KM 41', maps: 'https://maps.app.goo.gl/x' }];
+  const out = plain(ctx.saveCoords_({ items: [{ maps: 'https://maps.app.goo.gl/x', lat: 5, lng: 6 }] }));
+  assert.equal(out.updated, 1);
+  assert.deepEqual(plain(sheet.data), [
+    ['link', 'lat', 'lng', 'titik'],
+    ['https://maps.app.goo.gl/x', 5, 6, 'KM 41'],
+  ]);
+});
+
+test('mine_ mengembalikan semua foto per kategori, bukan hanya yang pertama', () => {
+  const ctx = loadCtx();
+  const F = (id) => 'https://drive.google.com/thumbnail?id=' + id + '&sz=w400';
+  ctx.readResponses_ = () => [{
+    id: 'id-1', timestamp: '2026-12-01 10:00:00', uploader: 'u-1', modular: 'A', titik: 'KM 1',
+    links: { pra_ops: '', modular: 'https://drive.google.com/open?id=F1\nhttps://drive.google.com/open?id=F2', tenda: 'https://drive.google.com/open?id=F3', istirahat: '', branding: '', equipment: '' },
+    status: {},
+  }];
+  const out = plain(ctx.mine_({ uploader: 'u-1', date: '2026-12-01' }));
+  assert.deepEqual(out[0].photos, { modular: [F('F1'), F('F2')], tenda: [F('F3')] });
 });
