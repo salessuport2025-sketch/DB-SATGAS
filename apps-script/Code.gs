@@ -33,6 +33,7 @@ function doPost(e) {
       case 'mine': out = mine_(p); break;
       case 'publicPoints': out = publicPoints_(); break;
       case 'warmCoords': checkAdmin_(p); out = warmCoords_(); break;
+      case 'saveCoords': checkAdmin_(p); out = saveCoords_(p); break;
       case 'adminSubmissions': checkAdmin_(p); out = adminSubmissions_(p); break;
       case 'adminAccept': checkAdmin_(p); out = adminAccept_(p); break;
       default: throw httpError_(400, 'action tidak dikenal');
@@ -54,7 +55,7 @@ function readLocations_() {
   var rows = n >= WS_FIRST_ROW ? ws.getRange(WS_FIRST_ROW, 1, n - WS_FIRST_ROW + 1, 19).getValues() : []; // A..S
   var base = rows.filter(function (r) { return str_(r[5]) === WS_STATUS_TITIK; })
     .map(function (r) {
-      return { modular: str_(r[8]), maps: str_(r[9]), titik: str_(r[10]), mor: str_(r[6]), kategori: str_(r[2]),
+      return { modular: str_(r[8]), maps: linkOf_(r[9]), titik: str_(r[10]), mor: str_(r[6]), kategori: str_(r[2]),
         jumlah_modular: numOrNull_(r[11]), jumlah_tenda: numOrNull_(r[18]) };
     });
   return base.filter(function (x) { return x.titik; }).concat(readExtra_());
@@ -372,85 +373,258 @@ function readCoords_() {
   return map;
 }
 
+// Batas daftar gagal di balasan, batas item jalur cadangan saveCoords, dan batas redirect.
+var FAILED_LIST_MAX = 50;
+var SAVE_COORDS_MAX = 200;
+var MAPS_MAX_HOPS = 6;
+// Header seperti browser biasa. Tanpa User-Agent, Google bisa mengirim halaman lain.
+var MAPS_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+  'Accept-Language': 'id-ID,id;q=0.9,en;q=0.8'
+};
+
 // Selesaikan koordinat untuk link yang belum ada, sampai batas waktu habis. Yang berhasil disimpan ke tab coords.
 // Link yang gagal ditandai 1 jam supaya tidak menghabiskan waktu di setiap panggilan (kecuali force).
+// pending = link yang belum punya koordinat: gagal (failed), tidak dicoba karena batas waktu (deferred),
+// atau gagal dalam 1 jam terakhir (recent). noLink = titik tanpa link Maps.
 function fillCoords_(locs, budgetMs, force) {
   var start = Date.now();
   var known = readCoords_();
   var cache = CacheService.getScriptCache();
   var fresh = [];
-  var pending = [];
+  var failed = [];
   var seenLinks = {};
+  var deferred = 0;
+  var recent = 0;
+  var noLink = 0;
   locs.forEach(function (loc) {
-    var link = str_(loc.maps);
-    if (!link || seenLinks[link]) return;
+    var link = linkOf_(loc.maps);
+    if (!link) { noLink++; return; }
+    if (seenLinks[link]) return;
     seenLinks[link] = true;
     if (known[link]) return;
-    if (!force && cache.get(cacheKey_('miss:', link))) { pending.push(link); return; }
-    if (Date.now() - start > budgetMs) { pending.push(link); return; }
-    var c = resolveMaps_(link);
-    if (c) {
-      known[link] = c;
-      fresh.push([link, c.lat, c.lng]);
+    if (!force && cache.get(cacheKey_('miss:', link))) { recent++; return; }
+    if (Date.now() - start > budgetMs) { deferred++; return; }
+    var d = coordsFor_(link);
+    if (d.ok) {
+      known[link] = { lat: d.lat, lng: d.lng };
+      fresh.push([link, d.lat, d.lng]);
     } else {
       cache.put(cacheKey_('miss:', link), '1', 3600);
-      pending.push(link);
+      failed.push({ titik: str_(loc.titik), link: link, reason: d.reason, code: d.code || 0, finalUrl: d.finalUrl || link });
     }
   });
   if (fresh.length) {
-    var sh = coordsSheet_();
-    sh.getRange(sh.getLastRow() + 1, 1, fresh.length, 3).setValues(fresh);
+    var lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    try {
+      var sh = coordsSheet_();
+      sh.getRange(sh.getLastRow() + 1, 1, fresh.length, 3).setValues(fresh);
+    } finally {
+      lock.releaseLock();
+    }
   }
-  return { coords: known, saved: fresh.length, pending: pending.length, total: Object.keys(seenLinks).length };
+  return {
+    coords: known,
+    total: Object.keys(seenLinks).length,
+    saved: fresh.length,
+    pending: failed.length + recent + deferred,
+    failedCount: failed.length,
+    failed: failed.slice(0, FAILED_LIST_MAX),
+    deferred: deferred,
+    recent: recent,
+    noLink: noLink
+  };
 }
 
 // Aksi admin: selesaikan semua koordinat sekarang (dibatasi 4,5 menit). Jalankan ulang kalau masih ada yang pending.
+// Balasan: total (link unik), saved, pending, failedCount, dan failed (titik, link, reason, code, finalUrl; maksimal 50).
+// Ringkasan dan setiap kegagalan juga masuk Logger (Executions).
 function warmCoords_() {
-  var r = fillCoords_(uniqueLocs_(readLocations_()), WARM_COORDS_BUDGET_MS, true);
-  return { total: r.total, saved: r.saved, pending: r.pending };
+  var t0 = Date.now();
+  var r = fillCoords_(readLocations_(), WARM_COORDS_BUDGET_MS, true);
+  var out = { total: r.total, saved: r.saved, pending: r.pending, failedCount: r.failedCount,
+    deferred: r.deferred, recent: r.recent, noLink: r.noLink, failed: r.failed, ms: Date.now() - t0 };
+  Logger.log('warmCoords total=' + out.total + ' saved=' + out.saved + ' pending=' + out.pending +
+    ' gagal=' + out.failedCount + ' ditunda=' + out.deferred + ' tanpaLink=' + out.noLink + ' ms=' + out.ms);
+  r.failed.forEach(function (f) {
+    Logger.log('warmCoords gagal: ' + f.titik + ' | ' + f.link + ' | ' + f.reason + ' | HTTP ' + f.code + ' | akhir ' + f.finalUrl);
+  });
+  return out;
 }
 
-
-// Hasil di-cache 6 jam. Link pendek (maps.app.goo.gl) diikuti redirect-nya sampai 5 kali.
-// Hanya hasil yang punya koordinat yang di-cache. Null tidak di-cache, supaya bisa dicoba lagi.
-// Awalan 'maps2:' membuang cache lama yang sempat menyimpan null.
-function resolveMaps_(url) {
-  var s = str_(url);
-  if (!s) return null;
+// Koordinat untuk satu link, beserta alasannya kalau gagal. Hasil berhasil di-cache 6 jam (kunci maps2:).
+// Null tidak di-cache, supaya bisa dicoba lagi. Awalan maps2: membuang cache lama yang sempat menyimpan null.
+function coordsFor_(link) {
+  var s = linkOf_(link);
+  if (!s) return { ok: false, reason: 'tidak ada link', code: 0, finalUrl: '' };
   var cache = CacheService.getScriptCache();
   var hit = cache.get(cacheKey_('maps2:', s));
-  if (hit) return JSON.parse(hit);
-  var found = null;
-  try {
-    found = resolveMapsUncached_(s);
-  } catch (err) {
-    Logger.log('resolveMaps_ gagal untuk ' + s + ': ' + err);
-    return null;
+  if (hit) {
+    var c = JSON.parse(hit);
+    return { ok: true, lat: c.lat, lng: c.lng, code: 0, finalUrl: s };
   }
-  if (!found) Logger.log('resolveMaps_ tidak menemukan koordinat untuk ' + s);
-  if (found) cache.put(cacheKey_('maps2:', s), JSON.stringify(found), 21600);
-  return found;
+  var d;
+  try {
+    d = resolveMapsDetail_(s);
+  } catch (err) {
+    d = { ok: false, reason: 'error: ' + err, code: 0, finalUrl: s };
+  }
+  if (d.ok) cache.put(cacheKey_('maps2:', s), JSON.stringify({ lat: d.lat, lng: d.lng }), 21600);
+  else Logger.log('resolveMaps_ gagal untuk ' + s + ': ' + d.reason);
+  return d;
 }
 
-function resolveMapsUncached_(url) {
+function resolveMaps_(url) {
+  var d = coordsFor_(url);
+  return d.ok ? { lat: d.lat, lng: d.lng } : null;
+}
+
+// Ikuti redirect sampai koordinat ketemu. Balasan: {ok, lat, lng, code, finalUrl} atau {ok:false, reason, code, finalUrl}.
+// code = status HTTP terakhir, finalUrl = alamat terakhir yang dibuka.
+function resolveMapsDetail_(url) {
   var cur = url;
-  for (var i = 0; i <= 5; i++) {
+  var code = 0;
+  for (var hop = 0; hop <= MAPS_MAX_HOPS; hop++) {
     var direct = parseCoords_(cur);
-    if (direct) return direct;
-    var res = UrlFetchApp.fetch(cur, { followRedirects: false, muteHttpExceptions: true });
-    if (res.getResponseCode() >= 400) Logger.log('resolveMaps_ HTTP ' + res.getResponseCode() + ' untuk ' + cur);
+    if (direct) return { ok: true, lat: direct.lat, lng: direct.lng, code: code, finalUrl: cur };
+    var res;
+    try {
+      res = UrlFetchApp.fetch(cur, { followRedirects: false, muteHttpExceptions: true, headers: MAPS_HEADERS });
+    } catch (err) {
+      return { ok: false, reason: 'fetch gagal: ' + err, code: code, finalUrl: cur };
+    }
+    code = res.getResponseCode();
     var headers = res.getHeaders();
     var loc = headers['Location'] || headers['location'];
-    if (res.getResponseCode() >= 300 && res.getResponseCode() < 400 && loc) {
-      cur = loc.indexOf('http') === 0 ? loc : 'https://www.google.com' + loc;
+    if (code >= 300 && code < 400) {
+      if (!loc) return { ok: false, reason: 'redirect HTTP ' + code + ' tanpa Location', code: code, finalUrl: cur };
+      var next = absUrl_(loc);
+      cur = continueOf_(next) || next;
       continue;
     }
-    var html = res.getContentText().replace(/\\u0026/g, '&').replace(/&amp;/g, '&');
-    var m = /https:\/\/www\.google\.com\/maps\/place\/[^"'\s<>\\]+/.exec(html);
-    return m ? parseCoords_(m[0]) : null;
+    if (code >= 400) return { ok: false, reason: 'HTTP ' + code, code: code, finalUrl: cur };
+    var c = coordsInHtml_(res.getContentText());
+    if (c) return { ok: true, lat: c.lat, lng: c.lng, code: code, finalUrl: cur };
+    var consent = /consent\.google\./.test(cur) ? 'halaman persetujuan Google, ' : '';
+    return { ok: false, reason: consent + 'tidak menemukan koordinat di halaman', code: code, finalUrl: cur };
   }
-  Logger.log('resolveMaps_ melebihi batas redirect untuk ' + url);
+  return { ok: false, reason: 'lebih dari ' + MAPS_MAX_HOPS + ' redirect', code: code, finalUrl: cur };
+}
+
+// Link dari isi sel: URL http(s) pertama dalam teks, atau teks koordinat "lat, lng" yang langsung dibaca.
+// Teks lain (misalnya "Take Out Info PPN") menghasilkan ''. Spasi di ujung dibuang.
+function linkOf_(v) {
+  var s = str_(v);
+  if (!s) return '';
+  var m = /https?:\/\/[^\s"'<>]+/i.exec(s);
+  if (m) return m[0].replace(/[.,;]+$/, '');
+  return parseCoords_(s) ? s : '';
+}
+
+// Alamat dari header Location. Google kadang mengirim alamat tanpa host.
+function absUrl_(loc) {
+  if (/^https?:\/\//i.test(loc)) return loc;
+  if (loc.indexOf('//') === 0) return 'https:' + loc;
+  return 'https://www.google.com' + (loc.charAt(0) === '/' ? '' : '/') + loc;
+}
+
+// Halaman persetujuan cookie Google (consent.google.com) menyimpan tujuan di parameter continue=.
+function continueOf_(u) {
+  if (!/consent\.google\./.test(u)) return '';
+  var m = /[?&]continue=([^&#]+)/.exec(u);
+  if (!m) return '';
+  try { return decodeURIComponent(m[1].replace(/\+/g, '%20')); } catch (err) { return ''; }
+}
+
+// Cari link Google Maps di isi halaman (meta refresh, skrip, atau tautan). Escape \/ dan & dibuka dulu.
+function coordsInHtml_(html) {
+  var text = String(html).replace(/\\u0026/g, '&').replace(/&amp;/g, '&').replace(/\\\//g, '/');
+  var re = /https:\/\/(?:www\.)?google\.com\/maps\/(?:place|search|@)[^"'\s<>\\]*/g;
+  var m;
+  while ((m = re.exec(text))) {
+    var c = parseCoords_(m[0]);
+    if (c) return c;
+  }
   return null;
+}
+
+// Aksi admin cadangan: isi koordinat dari luar (misalnya diambil manual). Koordinat disimpan ke tab coords, bukan ke WS.
+// Item {titik, modular?, lat, lng} dicari lewat link Maps titik di WS; item {maps, lat, lng} memakai link itu langsung.
+// Link yang sudah ada di tab coords diganti. Balasan: received, saved (jumlah link), updated, added, skippedCount, skipped.
+function saveCoords_(p) {
+  var items = Array.isArray(p.items) ? p.items : [];
+  if (!items.length) throw httpError_(400, 'items kosong');
+  if (items.length > SAVE_COORDS_MAX) throw httpError_(400, 'maksimal ' + SAVE_COORDS_MAX + ' item per panggilan');
+  var locs = readLocations_();
+  var updates = {};
+  var skipped = [];
+  items.forEach(function (raw, i) {
+    var it = raw && typeof raw === 'object' ? raw : {};
+    var label = str_(it.titik) || str_(it.maps) || 'item ' + (i + 1);
+    var lat = str_(it.lat) === '' ? NaN : Number(it.lat);
+    var lng = str_(it.lng) === '' ? NaN : Number(it.lng);
+    if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+      skipped.push({ titik: label, reason: 'lat/lng tidak valid' });
+      return;
+    }
+    var links = [];
+    if (str_(it.maps)) {
+      var direct = linkOf_(it.maps);
+      if (direct) links.push(direct);
+    } else {
+      var wantT = normText_(it.titik);
+      var wantM = normText_(it.modular);
+      var ada = false;
+      locs.forEach(function (loc) {
+        if (!wantT || normText_(loc.titik) !== wantT) return;
+        if (wantM && normText_(loc.modular) !== wantM) return;
+        ada = true;
+        if (loc.maps) links.push(loc.maps);
+      });
+      if (!links.length) {
+        skipped.push({ titik: label, reason: ada ? 'titik tidak punya link Maps di WS' : 'titik tidak ditemukan di WS' });
+        return;
+      }
+    }
+    if (!links.length) { skipped.push({ titik: label, reason: 'link Maps tidak valid' }); return; }
+    links.forEach(function (link) { updates[link] = { lat: lat, lng: lng }; });
+  });
+  var w = { updated: 0, added: 0 };
+  if (Object.keys(updates).length) {
+    var lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    try {
+      w = writeCoords_(updates);
+    } finally {
+      lock.releaseLock();
+    }
+  }
+  return { received: items.length, saved: Object.keys(updates).length, updated: w.updated, added: w.added,
+    skippedCount: skipped.length, skipped: skipped.slice(0, FAILED_LIST_MAX) };
+}
+
+// Tulis koordinat per link: baris yang sudah ada diganti, yang belum ada ditambahkan di bawah. Panggil di dalam lock.
+function writeCoords_(updates) {
+  var sh = coordsSheet_();
+  var n = sh.getLastRow();
+  var rows = n >= 2 ? sh.getRange(2, 1, n - 1, 3).getValues() : [];
+  var rowOf = {};
+  rows.forEach(function (r, i) { var link = str_(r[0]); if (link) rowOf[link] = i; });
+  var added = [];
+  var updated = 0;
+  Object.keys(updates).forEach(function (link) {
+    var row = [link, updates[link].lat, updates[link].lng];
+    if (rowOf[link] !== undefined) { rows[rowOf[link]] = row; updated++; }
+    else added.push(row);
+  });
+  if (updated) sh.getRange(2, 1, rows.length, 3).setValues(rows);
+  if (added.length) sh.getRange(sh.getLastRow() + 1, 1, added.length, 3).setValues(added);
+  return { updated: updated, added: added.length };
+}
+
+function normText_(v) {
+  return str_(v).replace(/\s+/g, ' ').toLowerCase();
 }
 
 // Ambil {lat, lng} dari link Google Maps. Pola: !3d!4d, @lat,lng, ?q= / ll= / query= / center=, atau teks "lat, lng".
