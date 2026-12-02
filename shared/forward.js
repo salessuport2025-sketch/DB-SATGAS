@@ -42,7 +42,7 @@ export function needText(v, name, max = 200) {
 
 
 // URL publik Web app Apps Script. Bukan rahasia; env APPS_SCRIPT_URL tetap menang kalau diisi.
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwpfHkktFXYzRLnAcbIXnAy9b8iRmN6i-tyTGnoWncFgfElPZjzjGnoL0pcvTKDtaBbiw/exec';
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxFuJ3EOno93zZvJbtSbbrqnuuqrpHg5Nv4c1vxoym2Al-R5Pj8TzPXq0F9WlSP5BINHw/exec';
 
 export async function callScript(env, action, payload = {}) {
   const res = await fetch(env.APPS_SCRIPT_URL || APPS_SCRIPT_URL, {
