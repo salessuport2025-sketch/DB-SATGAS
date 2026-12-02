@@ -392,3 +392,13 @@ td.empty { text-align: center; color: var(--ink-muted); padding: 24px 12px; curs
 
 #panel-back[hidden] { display: none !important; }
 #panel-back { display: inline-grid; place-items: center; text-decoration: none; }
+
+/* Progress per MOR */
+.mor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.mor-card { border: 1px solid var(--line, #dde3ea); border-radius: 10px; padding: 12px; background: var(--card, #fff); display: grid; gap: 6px; }
+.mor-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.mor-pct { font-weight: 700; }
+.mor-bar { display: block; height: 8px; border-radius: 99px; background: var(--head, #eef2f7); overflow: hidden; }
+.mor-bar i { display: block; height: 100%; background: var(--ok, #1e7b4a); border-radius: 99px; transition: width .6s ease; }
+.mor-cats { margin: 0; padding-left: 16px; font-size: 12px; color: var(--muted, #6b7785); }
+@media (prefers-reduced-motion: reduce) { .mor-bar i { transition: none; } }
