@@ -55,7 +55,7 @@ export async function callScript(env, action, payload = {}) {
   try {
     data = await res.json();
   } catch {
-    throw new HttpError(502, 'Respons Apps Script tidak valid');
+    throw new HttpError(502, `Respons Apps Script tidak valid (HTTP ${res.status})`);
   }
   if (data && data.error) throw new HttpError(data.status || 500, data.error);
   return data;
