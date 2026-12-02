@@ -151,14 +151,25 @@
       list: function () {
         // Daftar SPBU dari /api/locations, digabung dengan submisi foto. Kalau submisi gagal (mis. izin Apps Script),
         // daftar SPBU tetap tampil dan pesan galatnya dikembalikan untuk ditampilkan.
+        // Dua permintaan dibuat terpisah. Kalau salah satu gagal, yang lain tetap dipakai dan galatnya ditampilkan.
         var subs = request('/api/admin/submissions', { method: 'GET' }).then(normalize, function (err) {
           if (err.status === 401) throw err;
-          return { error: err.message };
+          return { error: 'Foto: ' + err.message };
         });
-        var locs = request('/api/locations', { method: 'GET' }).then(function (r) { return Array.isArray(r) ? r : []; });
+        var locs = request('/api/locations', { method: 'GET' }).then(function (r) {
+          return Array.isArray(r) ? r : { error: 'Daftar SPBU: respons tidak valid' };
+        }, function (err) {
+          if (err.status === 401) throw err;
+          return { error: 'Daftar SPBU: ' + err.message };
+        });
         return Promise.all([subs, locs]).then(function (r) {
-          var failed = r[0] && !Array.isArray(r[0]) ? r[0].error : '';
-          return { items: failed ? [] : r[0], locs: r[1], error: failed };
+          var subsErr = r[0] && !Array.isArray(r[0]) ? r[0].error : '';
+          var locsErr = r[1] && !Array.isArray(r[1]) ? r[1].error : '';
+          return {
+            items: subsErr ? [] : r[0],
+            locs: locsErr ? [] : r[1],
+            error: [subsErr, locsErr].filter(Boolean).join(' | ')
+          };
         });
       },
       accept: function (body) {
@@ -337,7 +348,13 @@
       return client.list().then(function (data) {
         state.items = data.items;
         state.locs = data.locs;
-        showError(data.error ? 'Foto belum bisa dimuat: ' + data.error : '');
+        showError(data.error ? 'Data belum lengkap: ' + data.error : '');
+        refresh();
+      }).catch(function (err) {
+        if (err && err.status === 401) return;
+        state.items = [];
+        state.locs = [];
+        showError('Data belum bisa dimuat: ' + (err && err.message ? err.message : 'kesalahan tidak diketahui'));
         refresh();
       });
     }
