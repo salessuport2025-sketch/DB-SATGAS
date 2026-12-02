@@ -402,3 +402,9 @@ td.empty { text-align: center; color: var(--ink-muted); padding: 24px 12px; curs
 .mor-bar i { display: block; height: 100%; background: var(--ok, #1e7b4a); border-radius: 99px; transition: width .6s ease; }
 .mor-cats { margin: 0; padding-left: 16px; font-size: 12px; color: var(--muted, #6b7785); }
 @media (prefers-reduced-motion: reduce) { .mor-bar i { transition: none; } }
+
+.mor-card { cursor: pointer; }
+.mor-card.is-active { border-color: var(--accent, #1f5fa8); box-shadow: 0 0 0 2px var(--accent, #1f5fa8); }
+.cat-progress { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 8px; }
+.cat-row { display: grid; grid-template-columns: minmax(120px, 1fr) 2fr minmax(160px, auto); gap: 10px; align-items: center; font-size: 13px; }
+@media (max-width: 560px) { .cat-row { grid-template-columns: 1fr; } }
