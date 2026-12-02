@@ -192,10 +192,13 @@ td.ok { color: var(--ok); font-weight: 600; }
 .photo-pick .btn-diterima.is-on { background: var(--ok); color: #fff; border-color: var(--ok); }
 .photo-pick .btn-ditolak.is-on { background: #c62828; color: #fff; border-color: #c62828; }
 .photo-pick button:disabled { opacity: .6; cursor: default; }
-.detail-foot { position: fixed; right: 16px; bottom: 16px; }
+.detail-foot { position: fixed; right: 16px; bottom: 16px; display: flex; align-items: center; gap: 12px; background: var(--card); padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); }
+.photo-pick .btn-pick.is-on { background: #1565c0; color: #fff; border-color: #1565c0; }
+.photo-pick .btn-del { color: #c62828; border-color: #c62828; }
 .detail-foot button { padding: 10px 22px; border-radius: 8px; border: 0; background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,.15); }
 @media (max-width: 560px) {
   .photo-head { display: none; }
   .photo-row { grid-template-columns: 1fr; }
   .photo-pick { grid-template-columns: 1fr 1fr; }
 }
+.detail { padding-bottom: 96px; }

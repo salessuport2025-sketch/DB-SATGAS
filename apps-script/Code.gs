@@ -22,9 +22,11 @@ var OLD_CATEGORY_LABELS = { pra_ops: 'Pra Ops', istirahat: 'Tempat Istirahat', b
 var RESPONSE_HEADER = ['Timestamp', 'Lokasi Modular Satgas', 'Gmaps Titik Satgas', 'Titik Satgas']
   .concat(CATEGORIES.map(function (c, i) { return 'Foto ' + (i + 1) + ' - ' + CATEGORY_LABELS[c]; }))
   .concat(['Uploader', 'ID'])
-  .concat(CATEGORIES.map(function (c) { return 'Status ' + CATEGORY_LABELS[c]; }));
+  .concat(CATEGORIES.map(function (c) { return 'Status ' + CATEGORY_LABELS[c]; }))
+  .concat(CATEGORIES.map(function (c) { return 'Terpilih ' + CATEGORY_LABELS[c]; })); // foto utama per kategori (diisi admin)
 var MAX_PHOTO_CHARS = 12 * 1024 * 1024;
-var MAX_PHOTOS_PER_KATEGORI = 5;
+var MAX_PHOTOS_PER_KATEGORI = 3;   // satu permintaan maksimal 3 foto, dibagi ke kategori mana pun
+var MAX_PHOTOS_PER_REQUEST = 3;
 var TZ = 'Asia/Jakarta';
 
 function doPost(e) {
@@ -41,6 +43,8 @@ function doPost(e) {
       case 'saveCoords': checkAdmin_(p); out = saveCoords_(p); break;
       case 'adminSubmissions': checkAdmin_(p); out = adminSubmissions_(p); break;
       case 'adminAccept': checkAdmin_(p); out = adminAccept_(p); break;
+      case 'adminDeletePhoto': checkAdmin_(p); out = adminDeletePhoto_(p); break;
+      case 'adminSelect': checkAdmin_(p); out = adminSelect_(p); break;
       default: throw httpError_(400, 'action tidak dikenal');
     }
     return json_(out);
@@ -114,12 +118,15 @@ function submit_(p) {
   var photos = p.photos || {};
   // Tiap kategori menerima satu foto (string base64) atau beberapa (array). Setiap foto disimpan sebagai file Drive sendiri.
   var fotos = {};
+  var total = 0;
   CATEGORIES.forEach(function (c) {
     var list = [].concat(photos[c] || []).map(function (x) { return str_(x); }).filter(Boolean);
     if (list.length > MAX_PHOTOS_PER_KATEGORI) throw httpError_(400, 'maksimal ' + MAX_PHOTOS_PER_KATEGORI + ' foto per kategori');
+    total += list.length;
     if (list.length) fotos[c] = list;
   });
-  if (!Object.keys(fotos).length) throw httpError_(400, 'minimal satu foto');
+  if (!total) throw httpError_(400, 'minimal satu foto');
+  if (total > MAX_PHOTOS_PER_REQUEST) throw httpError_(400, 'maksimal ' + MAX_PHOTOS_PER_REQUEST + ' foto per permintaan');
 
   var now = new Date();
   var stamp = Utilities.formatDate(now, TZ, 'yyyy-MM-dd_HHmm');
@@ -154,6 +161,74 @@ function folder_(kategori) {
   var root = DriveApp.getFolderById(DRIVE_ROOT_ID);
   var it = root.getFoldersByName(kategori);
   return it.hasNext() ? it.next() : root.createFolder(kategori);
+}
+
+// Admin hapus satu foto dari satu baris: link dibuang dari sel, file Drive dipindah ke sampah (bisa dipulihkan dari sampah).
+// Kalau foto itu juga pilihan utama, pilihannya dikosongkan.
+function adminDeletePhoto_(p) {
+  var kategori = kategoriKey_(p.kategori);
+  var link = str_(p.link);
+  if (!kategori) throw httpError_(400, 'kategori tidak valid');
+  if (!link) throw httpError_(400, 'link foto wajib diisi');
+  var row = readResponses_().filter(function (o) { return o.id === str_(p.id); })[0];
+  if (!row) throw httpError_(404, 'id tidak ditemukan');
+  var lay = layoutOf_(responseSheet_());
+  var left = linksOf_(row.links[kategori]).filter(function (l) { return l !== link; });
+  if (left.length === linksOf_(row.links[kategori]).length) throw httpError_(404, 'foto tidak ditemukan pada baris ini');
+  var sh = responseSheet_();
+  sh.getRange(row.row, lay.photo[CATEGORIES.indexOf(kategori)] + 1).setValue(left.join('\n'));
+  if (row.selected[kategori] === link && lay.selected[CATEGORIES.indexOf(kategori)] >= 0) {
+    sh.getRange(row.row, lay.selected[CATEGORIES.indexOf(kategori)] + 1).setValue('');
+  }
+  var fileId = fileIdOf_(link);
+  if (fileId) { try { DriveApp.getFileById(fileId).setTrashed(true); } catch (err) { /* file sudah tidak ada */ } }
+  return { ok: true };
+}
+
+// Pilihan foto utama, satu per kategori per SPBU. items: [{modular, titik, kategori, id, link}] dengan link kosong untuk
+// mengosongkan. Untuk setiap SPBU dan kategori, pilihan lama dihapus dulu, lalu link yang dipilih ditulis di barisnya.
+function adminSelect_(p) {
+  var items = Array.isArray(p.items) ? p.items : [];
+  if (!items.length || items.length > 200) throw httpError_(400, 'items berisi 1 sampai 200 pilihan');
+  var sh = responseSheet_();
+  var lay = layoutOf_(sh);
+  var rows = readResponses_();
+  var byId = {};
+  rows.forEach(function (o) { byId[o.id] = o; });
+  var cleared = {};
+  var changed = 0;
+  items.forEach(function (it) {
+    var kategori = kategoriKey_(it && it.kategori);
+    if (!kategori) throw httpError_(400, 'kategori tidak valid');
+    var col = lay.selected[CATEGORIES.indexOf(kategori)];
+    if (col < 0) throw httpError_(500, 'kolom Terpilih ' + kategori + ' tidak ada di sheet response');
+    var key = locKey_(str_(it.modular), str_(it.titik));
+    var ck = key + '|' + kategori;
+    if (!cleared[ck]) {
+      cleared[ck] = true;
+      rows.forEach(function (o) {
+        if (locKey_(o.modular, o.titik) === key && o.selected[kategori]) {
+          sh.getRange(o.row, col + 1).setValue('');
+          o.selected[kategori] = '';
+          changed++;
+        }
+      });
+    }
+    var link = str_(it.link);
+    if (!link) return;
+    var row = byId[str_(it.id)];
+    if (!row || locKey_(row.modular, row.titik) !== key) throw httpError_(400, 'baris tidak cocok dengan SPBU');
+    if (linksOf_(row.links[kategori]).indexOf(link) < 0) throw httpError_(400, 'foto tidak ada pada baris ini');
+    sh.getRange(row.row, col + 1).setValue(link);
+    row.selected[kategori] = link;
+    changed++;
+  });
+  return { ok: true, changed: changed };
+}
+
+function fileIdOf_(url) {
+  var m = /[?&]id=([\w-]+)|\/d\/([\w-]+)/.exec(url || '');
+  return m ? (m[1] || m[2]) : '';
 }
 
 // ---------- Baca submisi ----------
@@ -195,7 +270,8 @@ function adminSubmissions_(p) {
     cats.forEach(function (c) {
       linksOf_(o.links[c]).forEach(function (link) {
         out.push({ id: o.id, created_at: isoTime_(o.timestamp), modular: o.modular, titik: o.titik, uploader: o.uploader,
-          kategori: c, foto_url: thumb_(link, 'w1000') || link, status: o.status[c] });
+          kategori: c, foto_url: thumb_(link, 'w1000') || link, link: link, status: o.status[c],
+          terpilih: !!o.selected[c] && o.selected[c] === link });
       });
     });
   });
@@ -246,6 +322,17 @@ function publicPoints_() {
       areas[c] = foto.filter(function (f) { return f.status === 'diterima'; })
         .concat(foto.filter(function (f) { return f.status !== 'diterima'; }));
     });
+    // Foto utama per kategori: yang dipilih admin (baris terbaru yang punya pilihan, dan tidak ditolak).
+    var terpilih = {};
+    CATEGORIES.forEach(function (c) {
+      rows.forEach(function (o) {
+        var sel = (o.selected || {})[c];
+        if (terpilih[c] || !sel || o.status[c] === 'ditolak') return;
+        if (linksOf_(o.links[c]).indexOf(sel) < 0) return;
+        terpilih[c] = thumb_(sel, 'w1000') || null;
+      });
+      if (!terpilih[c]) terpilih[c] = null;
+    });
     var snapshot = CATEGORIES.map(function (c) {
       var diterima = areas[c].filter(function (f) { return f.status === 'diterima'; })[0];
       return diterima ? diterima.url : null;
@@ -254,7 +341,7 @@ function publicPoints_() {
     return { modular: loc.modular, titik: loc.titik, maps: loc.maps || '', mor: loc.mor || '', kategori: loc.kategori || '',
       jumlah_modular: typeof loc.jumlah_modular === 'number' ? loc.jumlah_modular : null,
       jumlah_tenda: typeof loc.jumlah_tenda === 'number' ? loc.jumlah_tenda : null,
-      lat: c ? c.lat : null, lng: c ? c.lng : null, snapshot_url: snapshot, areas: areas };
+      lat: c ? c.lat : null, lng: c ? c.lng : null, snapshot_url: snapshot, areas: areas, terpilih: terpilih };
   });
 }
 
@@ -288,7 +375,7 @@ function normHead_(v) {
 
 function legacyLayout_() {
   return { named: false, id: 0, timestamp: 1, modular: 2, gmaps: -1, titik: 3, uploader: 4,
-    photo: [5, 6, 7, 8, 9, 10], status: [11, 12, 13, 14, 15, 16], missing: [] };
+    photo: [5, 6, 7, 8, 9, 10], status: [11, 12, 13, 14, 15, 16], selected: [-1, -1, -1, -1, -1, -1], missing: [] };
 }
 
 // Peta kolom (indeks mulai 0) dari baris header. Nama yang tidak ada bernilai -1 dan masuk missing.
@@ -308,6 +395,7 @@ function layoutFrom_(header) {
     uploader: at('Uploader'), id: at('ID'),
     photo: CATEGORIES.map(function (c, i) { return at('Foto ' + (i + 1) + ' - ' + CATEGORY_LABELS[c]); }),
     status: CATEGORIES.map(function (c) { return at('Status ' + CATEGORY_LABELS[c]); }),
+    selected: CATEGORIES.map(function (c) { return at('Terpilih ' + CATEGORY_LABELS[c]); }),
     missing: RESPONSE_HEADER.filter(function (name) { return at(name) < 0; })
   };
 }
@@ -395,10 +483,11 @@ function readResponses_() {
   return sh.getRange(2, 1, n - 1, width).getValues().map(function (r, i) {
     var at = function (idx) { return idx >= 0 && idx < r.length ? r[idx] : ''; };
     var o = { row: i + 2, timestamp: tsText_(at(lay.timestamp)), modular: str_(at(lay.modular)), titik: str_(at(lay.titik)),
-      uploader: str_(at(lay.uploader)), id: str_(at(lay.id)), links: {}, status: {} };
+      uploader: str_(at(lay.uploader)), id: str_(at(lay.id)), links: {}, status: {}, selected: {} };
     CATEGORIES.forEach(function (c, j) {
       o.links[c] = str_(at(lay.photo[j]));
       o.status[c] = str_(at(lay.status[j]));
+      o.selected[c] = str_(at(lay.selected[j]));
     });
     return o;
   }).filter(function (o) { return o.id; });

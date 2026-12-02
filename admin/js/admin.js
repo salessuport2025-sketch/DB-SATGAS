@@ -144,7 +144,13 @@
           if (!it) return Promise.reject(new Error('Foto tidak ditemukan'));
           it.status = body.status;
           return Promise.resolve({ ok: true });
-        }
+        },
+        remove: function (body) {
+          var before = (store || []).length;
+          store = (store || []).filter(function (i) { return !(i.id === body.id && i.kategori === body.kategori && i.link === body.link); });
+          return store.length < before ? Promise.resolve({ ok: true }) : Promise.reject(new Error('Foto tidak ditemukan'));
+        },
+        select: function () { return Promise.resolve({ ok: true }); }
       };
     }
     return {
@@ -174,6 +180,12 @@
       },
       accept: function (body) {
         return request('/api/admin/accept', { method: 'POST', body: JSON.stringify(body) });
+      },
+      remove: function (body) {
+        return request('/api/admin/photo-delete', { method: 'POST', body: JSON.stringify(body) });
+      },
+      select: function (body) {
+        return request('/api/admin/select', { method: 'POST', body: JSON.stringify(body) });
       }
     };
   }
@@ -199,7 +211,77 @@
     var $ = function (id) { return document.getElementById(id); };
     var params = new URLSearchParams(root.location ? root.location.search : '');
     var client = c.createClient({ mock: params.get('mock') === '1' });
-    var state = { items: [], locs: [], busy: {}, q: '', page: 1, size: 25, openKey: null };
+    var state = { items: [], locs: [], busy: {}, q: '', page: 1, size: 25, openKey: null, pick: {}, confirmDel: null };
+
+    // Foto utama per SPBU: kategori -> link yang dipilih. Diisi dari data server saat detail dibuka.
+    function itemLink(it) { return it.link || it.foto_url || ''; }
+
+    function pickMap(row) {
+      if (!state.pick[row.key]) {
+        var m = {};
+        row.items.forEach(function (x) { if (x.terpilih && x.link) m[x.kategori] = x.link; });
+        state.pick[row.key] = m;
+      }
+      return state.pick[row.key];
+    }
+
+    function togglePick(row, it) {
+      var m = pickMap(row);
+      var link = itemLink(it);
+      m[it.kategori] = m[it.kategori] === link ? '' : link;
+      setGalleryMsg('');
+      refresh();
+    }
+
+    // Hapus satu foto. Klik pertama minta konfirmasi, klik kedua menghapus (hanya admin, lewat Pages).
+    function onDelete(row, it) {
+      var key = it.id + '|' + itemLink(it);
+      if (state.confirmDel !== key) { state.confirmDel = key; refresh(); return; }
+      state.confirmDel = null;
+      setGalleryMsg('');
+      client.remove({ id: it.id, kategori: it.kategori, link: itemLink(it) }).then(function () {
+        state.items = state.items.filter(function (x) { return x !== it; });
+        var m = pickMap(row);
+        if (m[it.kategori] === itemLink(it)) m[it.kategori] = '';
+        refresh();
+      }).catch(function (err) {
+        setGalleryMsg('Gagal menghapus foto: ' + err.message);
+        refresh();
+      });
+    }
+
+    // Simpan pilihan: satu foto utama per kategori untuk SPBU ini. Kategori tanpa foto tidak ikut.
+    function saveSelection() {
+      var row = findRow(state.openKey);
+      if (!row) return closeDetail();
+      var m = pickMap(row);
+      var items = [];
+      c.CATEGORIES.forEach(function (cat) {
+        var inCat = row.items.filter(function (x) { return x.kategori === cat && itemLink(x); });
+        if (!inCat.length) return;
+        var link = m[cat] || '';
+        var owner = inCat.filter(function (x) { return itemLink(x) === link; })[0] || inCat[0];
+        items.push({ modular: row.modular, titik: row.titik, kategori: cat, id: owner.id, link: link });
+      });
+      if (!items.length) return closeDetail();
+      setGalleryMsg('');
+      $('detailSave').disabled = true;
+      client.select({ items: items }).then(function () {
+        row.items.forEach(function (x) { x.terpilih = !!m[x.kategori] && itemLink(x) === m[x.kategori]; });
+        $('detailSave').disabled = false;
+        closeDetail();
+      }).catch(function (err) {
+        $('detailSave').disabled = false;
+        setGalleryMsg('Gagal menyimpan pilihan: ' + err.message);
+      });
+    }
+
+    function pickCountText(row) {
+      var m = pickMap(row);
+      var cats = c.CATEGORIES.filter(function (cat) { return row.items.some(function (x) { return x.kategori === cat && itemLink(x); }); });
+      var picked = cats.filter(function (cat) { return !!m[cat]; }).length;
+      return picked + ' / ' + cats.length + ' foto dipilih';
+    }
 
     function el(tag, attrs, kids) {
       var n = document.createElement(tag);
@@ -275,6 +357,18 @@
       var diterima = it.status === 'diterima';
       var ditolak = it.status === 'ditolak';
       var badge = diterima ? 'Diterima' : ditolak ? 'Ditolak' : 'Menunggu';
+      var row = findRow(state.openKey);
+      var picked = !!row && pickMap(row)[it.kategori] === itemLink(it) && !!itemLink(it);
+      var pickBtn = el('button', {
+        type: 'button', class: 'btn-pick' + (picked ? ' is-on' : ''), 'aria-pressed': String(picked),
+        text: picked ? '★ Foto utama' : '☆ Jadikan utama',
+        on: { click: function () { togglePick(row, it); } }
+      });
+      var delKey = it.id + '|' + itemLink(it);
+      var delBtn = el('button', {
+        type: 'button', class: 'btn-del', text: state.confirmDel === delKey ? 'Klik lagi untuk hapus' : 'Hapus foto',
+        on: { click: function () { onDelete(row, it); } }
+      });
       return el('article', { class: 'photo-row' + (diterima ? ' is-diterima' : ditolak ? ' is-ditolak' : '') }, [
         el('figure', { class: 'photo-media' }, [
           media,
@@ -283,7 +377,7 @@
             el('div', { class: 'muted', text: (it.uploader || '-') + ' · ' + c.fmtDate(it.created_at) + ' · ' + badge })
           ])
         ]),
-        el('div', { class: 'photo-pick' }, [mk('diterima', '✓ Diterima'), mk('ditolak', '✕ Tolak')])
+        el('div', { class: 'photo-pick' }, [mk('diterima', '✓ Diterima'), mk('ditolak', '✕ Tolak'), pickBtn, delBtn])
       ]);
     }
 
@@ -301,6 +395,7 @@
       });
       if (!photos.length) list.appendChild(el('p', { class: 'muted', text: 'Belum ada foto untuk SPBU ini.' }));
       photos.forEach(function (it) { list.appendChild(card(it)); });
+      $('pickCount').textContent = photos.length ? pickCountText(row) : '';
     }
 
     function refresh() {
@@ -311,6 +406,9 @@
     // Detail SPBU tampil sebagai halaman penuh (bukan popup), menggantikan daftar.
     function openDetail(key) {
       state.openKey = key;
+      state.confirmDel = null;
+      var r0 = findRow(key);
+      if (r0) pickMap(r0);
       setGalleryMsg('');
       renderDetail();
       $('app').hidden = true;
@@ -381,7 +479,7 @@
     $('prev').addEventListener('click', function () { state.page -= 1; renderTable(); });
     $('next').addEventListener('click', function () { state.page += 1; renderTable(); });
     $('detailBack').addEventListener('click', closeDetail);
-    $('detailSave').addEventListener('click', closeDetail);
+    $('detailSave').addEventListener('click', saveSelection);
     $('lbClose').addEventListener('click', function () { $('lightbox').close(); });
 
     load().catch(function (err) {
