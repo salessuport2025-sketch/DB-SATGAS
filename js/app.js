@@ -1,5 +1,5 @@
 import {
-  CATEGORIES, normalizePoints, pageOf, completeness, searchPoints, sortPoints, pointLabel, findPoint,
+  CATEGORIES, progressByMor, normalizePoints, pageOf, completeness, searchPoints, sortPoints, pointLabel, findPoint,
   spbuUrl, spbuFromSearch, findSpbu, driveFullUrl,
 } from "./core.js";
 import { openUpload, closeUpload, isUploadOpen } from "./upload.js";
@@ -130,6 +130,28 @@ function countUp(node, to) {
     if (k < 1) requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
+}
+
+// Progress per MOR di atas Rekap SPBU: persen kategori terisi dan jumlah foto.
+function renderMorProgress() {
+  const box = $("mor-progress");
+  if (!box) return;
+  const rows = progressByMor(state.points);
+  const totalPhotos = rows.reduce((n, r) => n + r.photos, 0);
+  $("mor-total").textContent = `${totalPhotos} foto terupload`;
+  box.replaceChildren(...rows.map((r) => {
+    const fill = el("i", {});
+    fill.style.width = `${r.pct}%`;
+    const cats = CATEGORIES.map(([k, label]) =>
+      el("li", { textContent: `${label.split(" (")[0]}: ${r.perCat[k]}/${r.titik}` }));
+    return el("article", { className: "mor-card" },
+      el("div", { className: "mor-head" },
+        el("strong", { textContent: r.mor }),
+        el("span", { className: "mor-pct", textContent: `${r.pct}%` })),
+      el("span", { className: "mor-bar", "aria-hidden": "true" }, fill),
+      el("p", { className: "muted", textContent: `${r.filled} dari ${r.target} kategori (${r.titik} titik × 6) · ${r.photos} foto` }),
+      el("ul", { className: "mor-cats" }, ...cats));
+  }));
 }
 
 function renderKpi() {
@@ -417,6 +439,7 @@ async function loadPoints() {
     }
 
     renderKpi();
+    renderMorProgress();
     renderMap();
     renderRecap();
     renderFinderOptions();

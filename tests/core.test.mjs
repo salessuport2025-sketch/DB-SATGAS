@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizePoints, safeUrl, pageOf, completeness, hasPhotosIn, sortPoints, searchPoints, spbuUrl, spbuFromSearch, findSpbu, pointLabel, findPoint, CATEGORIES, driveFullUrl } from "../js/core.js";
+import { progressByMor, normalizePoints, safeUrl, pageOf, completeness, hasPhotosIn, sortPoints, searchPoints, spbuUrl, spbuFromSearch, findSpbu, pointLabel, findPoint, CATEGORIES, driveFullUrl } from "../js/core.js";
 
 test("safeUrl hanya menerima http dan https", () => {
   assert.equal(safeUrl("https://a.id/x.jpg"), "https://a.id/x.jpg");
@@ -127,4 +127,20 @@ test("driveFullUrl mengubah thumbnail Drive jadi file asli, selain itu kosong", 
   assert.equal(driveFullUrl("https://drive.google.com/thumbnail?id=abc_1-2&sz=w1000"), "https://drive.google.com/uc?export=view&id=abc_1-2");
   assert.equal(driveFullUrl("https://x.id/a.jpg"), "");
   assert.equal(driveFullUrl(null), "");
+});
+
+test("progressByMor: target titik x 6, progress kategori terisi, jumlah foto boleh lebih dari satu per kategori", () => {
+  const a = pt("M1", "A", { pra_ops: ["x", "y"], modular: ["z"] });
+  const b = pt("M1", "B");
+  const c = pt("M2", "C", { equipment: ["w"] });
+  a.mor = "MOR I"; b.mor = "MOR I"; c.mor = "MOR II";
+  const rows = progressByMor([a, b, c]);
+  assert.deepEqual(rows.map((r) => r.mor), ["MOR I", "MOR II"]);
+  assert.equal(rows[0].target, 12);
+  assert.equal(rows[0].filled, 2);
+  assert.equal(rows[0].photos, 3);
+  assert.equal(rows[0].pct, 17);
+  assert.equal(rows[1].target, 6);
+  assert.equal(rows[1].filled, 1);
+  assert.equal(rows[1].pct, 17);
 });

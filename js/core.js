@@ -88,6 +88,35 @@ export function completeness(p) {
   return { filled, total, level };
 }
 
+// Progress per MOR. Target = jumlah titik x 6 kategori. Progress = kategori yang sudah ada fotonya.
+// photos = jumlah semua foto (satu kategori boleh berisi lebih dari satu foto).
+export function progressByMor(points) {
+  const groups = new Map();
+  for (const p of points) {
+    const mor = (p.mor || "").trim() || "Tanpa MOR";
+    let g = groups.get(mor);
+    if (!g) {
+      g = { mor, titik: 0, filled: 0, photos: 0, perCat: Object.fromEntries(CATEGORIES.map(([k]) => [k, 0])) };
+      groups.set(mor, g);
+    }
+    g.titik += 1;
+    for (const [k] of CATEGORIES) {
+      const n = p.areas?.[k]?.length ?? 0;
+      if (n > 0) {
+        g.filled += 1;
+        g.perCat[k] += 1;
+      }
+      g.photos += n;
+    }
+  }
+  return [...groups.values()]
+    .map((g) => {
+      const target = g.titik * CATEGORIES.length;
+      return { ...g, target, pct: target ? Math.round((g.filled / target) * 100) : 0 };
+    })
+    .sort((a, b) => a.mor.localeCompare(b.mor, "id"));
+}
+
 // Titik punya foto di kategori ini? Kategori kosong berarti semua titik lolos.
 export function hasPhotosIn(p, cat) {
   return !cat || (p.areas?.[cat]?.length ?? 0) > 0;
