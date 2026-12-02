@@ -423,6 +423,9 @@ async function loadPoints() {
 
     // Tautan satu SPBU: langsung buka kartu titik itu saja.
     if (SPBU_REF && !state.point) {
+      // Dibuka dari "Buka di tab baru": tombol panah kembali di kiri atas, X disembunyikan.
+      $("close").hidden = true;
+      $("panel-back").hidden = false;
       const p = findSpbu(state.points, SPBU_REF);
       if (p) openPanel(p);
       else showMissing();

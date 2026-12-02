@@ -49,15 +49,19 @@
     </nav>
   </main>
 
-  <dialog id="gallery" aria-labelledby="galleryTitle">
-    <div class="dialog-head">
-      <h2 id="galleryTitle"></h2>
-      <button id="galleryClose" type="button" class="ghost" aria-label="Tutup">Tutup</button>
+  <section id="detail" class="detail" hidden aria-labelledby="detailTitle">
+    <div class="detail-top">
+      <button id="detailBack" type="button" class="back" aria-label="Kembali ke daftar">&larr; <span>data</span></button>
     </div>
-    <div id="tabs" class="tabs" role="tablist"></div>
+    <h1 id="detailTitle"></h1>
+    <p id="detailSub" class="muted"></p>
     <p id="galleryMsg" class="error" role="alert"></p>
-    <div id="grid" class="grid"></div>
-  </dialog>
+    <div class="photo-head" aria-hidden="true"><span>Foto</span><span>Pilih</span></div>
+    <div id="photoList" class="photo-list"></div>
+    <div class="detail-foot">
+      <button id="detailSave" type="button">Simpan</button>
+    </div>
+  </section>
 
   <dialog id="lightbox" aria-label="Pratinjau foto">
     <button id="lbClose" type="button" class="ghost lb-close" aria-label="Tutup pratinjau">Tutup</button>
