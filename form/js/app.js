@@ -172,6 +172,7 @@ function addFiles(slot, files) {
   if (!files.length) return;
   const r = enqueueFiles(state.queue, state.photos, slot, files);
   state.queue = r.queue;
+  if (r.skipped) setMsg('form-msg', 'Beberapa foto dilewati karena slot penuh.', true);
   else setMsg('form-msg', '');
   renderCards();
   nextCrop();
@@ -352,6 +353,20 @@ $('btn-submit').addEventListener('click', () => {
 
 $('confirm-no').addEventListener('click', () => { $('confirm').hidden = true; });
 
+// Pop-up kecil di bawah layar: konfirmasi foto sudah masuk. Hilang sendiri setelah 4 detik.
+function showToast(text) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.setAttribute('role', 'status');
+  t.textContent = text;
+  document.body.appendChild(t);
+  requestAnimationFrame(() => t.classList.add('show'));
+  setTimeout(() => {
+    t.classList.remove('show');
+    setTimeout(() => t.remove(), 300);
+  }, 4000);
+}
+
 $('confirm-yes').addEventListener('click', async () => {
   const btn = $('confirm-yes');
   const loc = findLocation();
@@ -375,6 +390,7 @@ $('confirm-yes').addEventListener('click', async () => {
     $('confirm').hidden = true;
     $('done').hidden = false;
     notifyParent('submitted');
+    showToast(`Foto berhasil terkirim (${countPhotos(state.photos)} foto).`);
   } catch (e) {
     $('confirm').hidden = true;
     setMsg('form-msg', 'Gagal mengirim, coba lagi (' + e.message + ').', true);

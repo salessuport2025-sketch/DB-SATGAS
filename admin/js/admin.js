@@ -112,6 +112,13 @@
     return m ? 'https://drive.google.com/uc?export=view&id=' + m[1] : '';
   }
 
+  // Urutan cadangan untuk thumbnail Drive: uc?export=view, lalu lh3 (gambar langsung).
+  function driveFallbacks(url) {
+    var m = /drive\.google\.com\/thumbnail\?id=([\w-]+)/.exec(String(url || ''));
+    if (!m) return [];
+    return ['https://drive.google.com/uc?export=view&id=' + m[1], 'https://lh3.googleusercontent.com/d/' + m[1] + '=w1000'];
+  }
+
   // Login memakai cookie sesi (lihat /login). Kalau 401, sesi sudah habis.
   function request(url, init) {
     var headers = { 'Content-Type': 'application/json' };
@@ -127,32 +134,8 @@
     });
   }
 
-  // mock: true memakai mock/submissions.json dan menyimpan perubahan di memori saja.
-  function createClient(opts) {
-    if (opts.mock) {
-      var store = null;
-      return {
-        list: function () {
-          if (store) return Promise.resolve({ items: store, locs: [] });
-          return fetch('mock/submissions.json').then(function (r) { return r.json(); }).then(function (d) {
-            store = normalize(d);
-            return { items: store, locs: [] };
-          });
-        },
-        accept: function (body) {
-          var it = (store || []).find(function (i) { return i.id === body.id; });
-          if (!it) return Promise.reject(new Error('Foto tidak ditemukan'));
-          it.status = body.status;
-          return Promise.resolve({ ok: true });
-        },
-        remove: function (body) {
-          var before = (store || []).length;
-          store = (store || []).filter(function (i) { return !(i.id === body.id && i.kategori === body.kategori && i.link === body.link); });
-          return store.length < before ? Promise.resolve({ ok: true }) : Promise.reject(new Error('Foto tidak ditemukan'));
-        },
-        select: function () { return Promise.resolve({ ok: true }); }
-      };
-    }
+  // Klien asli: semua data dari API (tanpa data contoh).
+  function createClient() {
     return {
       list: function () {
         // Daftar SPBU dari /api/locations, digabung dengan submisi foto. Kalau submisi gagal (mis. izin Apps Script),
@@ -200,6 +183,7 @@
     paginate: paginate,
     fmtDate: fmtDate,
     safeImgUrl: safeImgUrl,
+    driveFallbacks: driveFallbacks,
     driveFullUrl: driveFullUrl,
     createClient: createClient
   };
@@ -209,9 +193,8 @@
 
   function initUi(c) {
     var $ = function (id) { return document.getElementById(id); };
-    var params = new URLSearchParams(root.location ? root.location.search : '');
-    var client = c.createClient({ mock: params.get('mock') === '1' });
-    var state = { items: [], locs: [], busy: {}, q: '', page: 1, size: 25, openKey: null, pick: {}, confirmDel: null };
+    var client = c.createClient();
+    var state = { items: [], locs: [], busy: {}, q: '', page: 1, size: 25, openKey: null, pick: {} };
 
     // Foto utama per SPBU: kategori -> link yang dipilih. Diisi dari data server saat detail dibuka.
     function itemLink(it) { return it.link || it.foto_url || ''; }
@@ -233,11 +216,10 @@
       refresh();
     }
 
-    // Hapus satu foto. Klik pertama minta konfirmasi, klik kedua menghapus (hanya admin, lewat Pages).
+    // Hapus satu foto. Dialog konfirmasi dulu; file Drive hanya dipindah ke sampah (bisa dipulihkan).
     function onDelete(row, it) {
-      var key = it.id + '|' + itemLink(it);
-      if (state.confirmDel !== key) { state.confirmDel = key; refresh(); return; }
-      state.confirmDel = null;
+      var ok = root.confirm('Hapus foto ' + it.kategori + ' dari SPBU ' + it.titik + '?\n\nFile di Drive dipindah ke sampah.');
+      if (!ok) return;
       setGalleryMsg('');
       client.remove({ id: it.id, kategori: it.kategori, link: itemLink(it) }).then(function () {
         state.items = state.items.filter(function (x) { return x !== it; });
@@ -339,7 +321,12 @@
         ? el('img', { src: src, alt: 'Foto ' + it.kategori + ' dari ' + (it.uploader || '-'), loading: 'lazy',
           on: {
             click: function () { openLightbox(this.src, this.alt); },
-            error: function () { var full = c.driveFullUrl(this.src); if (full && this.src !== full) this.src = full; }
+            error: function () {
+              // Thumbnail Drive belum siap untuk file baru: coba sumber cadangan berurutan.
+              var alts = c.driveFallbacks(this.src);
+              var i = Number(this.getAttribute('data-fb') || 0);
+              if (i < alts.length) { this.setAttribute('data-fb', String(i + 1)); this.src = alts[i]; }
+            }
           } })
         : el('div', { class: 'noimg', text: 'Foto tidak tersedia' });
       var mk = function (status, label) {
@@ -364,9 +351,8 @@
         text: picked ? '★ Foto utama' : '☆ Jadikan utama',
         on: { click: function () { togglePick(row, it); } }
       });
-      var delKey = it.id + '|' + itemLink(it);
       var delBtn = el('button', {
-        type: 'button', class: 'btn-del', text: state.confirmDel === delKey ? 'Klik lagi untuk hapus' : 'Hapus foto',
+        type: 'button', class: 'btn-del', text: 'Hapus foto',
         on: { click: function () { onDelete(row, it); } }
       });
       return el('article', { class: 'photo-row' + (diterima ? ' is-diterima' : ditolak ? ' is-ditolak' : '') }, [
@@ -406,7 +392,6 @@
     // Detail SPBU tampil sebagai halaman penuh (bukan popup), menggantikan daftar.
     function openDetail(key) {
       state.openKey = key;
-      state.confirmDel = null;
       var r0 = findRow(key);
       if (r0) pickMap(r0);
       setGalleryMsg('');
