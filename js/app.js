@@ -187,10 +187,12 @@ function renderMorProgress() {
   box.replaceChildren(morOverview(rows), morTable(rows));
 }
 
-// Donut progress keseluruhan (SVG) dan bar jumlah foto per MOR. Mengikuti filter MOR.
+// Hero: donut besar berisi persen progress (terisi / target) dan kartu KPI. Mengikuti filter MOR.
 function morOverview(rows) {
+  const titik = rows.reduce((n, r) => n + r.titik, 0);
   const target = rows.reduce((n, r) => n + r.target, 0);
   const filled = rows.reduce((n, r) => n + r.filled, 0);
+  const photos = rows.reduce((n, r) => n + r.photos, 0);
   const pct = target ? Math.round((filled / target) * 100) : 0;
   const R = 40, C = 2 * Math.PI * R;
   const NS = "http://www.w3.org/2000/svg";
@@ -206,21 +208,23 @@ function morOverview(rows) {
   arc.setAttribute("stroke-dasharray", `${(C * pct) / 100} ${C}`);
   arc.setAttribute("transform", "rotate(-90 50 50)");
   svg.append(track, arc);
-  const maxPhotos = Math.max(1, ...rows.map((r) => r.photos));
-  const bars = rows.map((r) => {
-    const fill = el("i", {});
-    fill.style.width = `${Math.round((r.photos / maxPhotos) * 100)}%`;
-    return el("li", { className: "bar-row" },
-      el("span", { className: "bar-label", textContent: r.mor }),
-      el("span", { className: "bar-track", "aria-hidden": "true" }, fill),
-      el("span", { className: "bar-value", textContent: String(r.photos) }));
-  });
+  const kpi = (label, value, sub) => el("div", { className: "kpi" },
+    el("span", { className: "kpi-label", textContent: label }),
+    el("strong", { textContent: value }),
+    el("span", { className: "kpi-sub", textContent: sub }));
   return el("div", { className: "mor-overview" },
-    el("div", { className: "donut-wrap" }, svg,
-      el("div", { className: "donut-label" }, el("strong", { textContent: `${pct}%` }), el("span", { className: "muted", textContent: "progress" }))),
-    el("div", { className: "bar-chart" },
-      el("h3", { textContent: "Jumlah foto per MOR" }),
-      el("ul", { className: "bar-list" }, ...bars)));
+    el("div", { className: "mor-hero" },
+      el("div", { className: "donut-wrap" }, svg,
+        el("div", { className: "donut-label" }, el("strong", { textContent: `${pct}%` }), el("span", { textContent: "progress" }))),
+      el("div", { className: "mor-hero-text" },
+        el("span", { className: "mor-hero-kicker", textContent: "Progress kategori" }),
+        el("h3", { textContent: `${filled} / ${target} kategori terisi` }),
+        el("p", { textContent: `${target - filled} kategori belum ada foto` }))),
+    el("div", { className: "kpis" },
+      kpi("Total titik", String(titik), "titik SPBU dalam cakupan"),
+      kpi("Target", String(target), "titik × 6 kategori"),
+      kpi("Terisi", String(filled), `${pct}% dari target`),
+      kpi("Jumlah foto", String(photos), "semua foto terunggah")));
 }
 
 // Tabel per MOR, gaya rekap SITICA: nama, titik, target, terisi, progress, foto, bar mini.
