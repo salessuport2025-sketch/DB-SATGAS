@@ -178,26 +178,71 @@ function renderCatProgress() {
 function renderMorProgress() {
   const box = $("mor-progress");
   if (!box) return;
-  const rows = progressByMor(state.points);
-  const totalPhotos = rows.reduce((n, r) => n + r.photos, 0);
-  $("mor-total").textContent = `${totalPhotos} foto terupload`;
   renderMorSelect();
   renderCatProgress();
-  box.replaceChildren(...rows.map((r) => {
-    const fill = el("i", {});
-    fill.style.width = `${r.pct}%`;
-    const cats = CATEGORIES.map(([k, label]) =>
-      el("li", { textContent: `${label.split(" (")[0]}: ${r.perCat[k]}/${r.titik}` }));
-    return el("article", { className: "mor-card" + (r.mor === state.mor ? " is-active" : ""), role: "button", tabIndex: 0, onclick: () => setMor(r.mor === state.mor ? "" : r.mor) },
-      el("div", { className: "mor-head" },
-        el("strong", { textContent: r.mor }),
-        el("span", { className: "mor-pct", textContent: `${r.pct}%` })),
-      el("span", { className: "mor-bar", "aria-hidden": "true" }, fill),
-      el("p", { className: "muted", textContent: `${r.filled} dari ${r.target} kategori (${r.titik} titik × 6) · ${r.photos} foto` }),
-      el("ul", { className: "mor-cats" }, ...cats));
-  }));
+  const all = progressByMor(state.points);
+  const rows = all.filter((r) => !state.mor || r.mor === state.mor);
+  const totalPhotos = rows.reduce((n, r) => n + r.photos, 0);
+  $("mor-total").textContent = `${totalPhotos} foto`;
+  box.replaceChildren(morOverview(rows), morTable(rows));
 }
 
+// Donut progress keseluruhan (SVG) dan bar jumlah foto per MOR. Mengikuti filter MOR.
+function morOverview(rows) {
+  const target = rows.reduce((n, r) => n + r.target, 0);
+  const filled = rows.reduce((n, r) => n + r.filled, 0);
+  const pct = target ? Math.round((filled / target) * 100) : 0;
+  const R = 40, C = 2 * Math.PI * R;
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 100 100");
+  svg.setAttribute("class", "donut");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", `Progress ${pct}%`);
+  const track = document.createElementNS(NS, "circle");
+  track.setAttribute("cx", "50"); track.setAttribute("cy", "50"); track.setAttribute("r", String(R)); track.setAttribute("class", "donut-track");
+  const arc = document.createElementNS(NS, "circle");
+  arc.setAttribute("cx", "50"); arc.setAttribute("cy", "50"); arc.setAttribute("r", String(R)); arc.setAttribute("class", "donut-arc");
+  arc.setAttribute("stroke-dasharray", `${(C * pct) / 100} ${C}`);
+  arc.setAttribute("transform", "rotate(-90 50 50)");
+  svg.append(track, arc);
+  const maxPhotos = Math.max(1, ...rows.map((r) => r.photos));
+  const bars = rows.map((r) => {
+    const fill = el("i", {});
+    fill.style.width = `${Math.round((r.photos / maxPhotos) * 100)}%`;
+    return el("li", { className: "bar-row" },
+      el("span", { className: "bar-label", textContent: r.mor }),
+      el("span", { className: "bar-track", "aria-hidden": "true" }, fill),
+      el("span", { className: "bar-value", textContent: String(r.photos) }));
+  });
+  return el("div", { className: "mor-overview" },
+    el("div", { className: "donut-wrap" }, svg,
+      el("div", { className: "donut-label" }, el("strong", { textContent: `${pct}%` }), el("span", { className: "muted", textContent: "progress" }))),
+    el("div", { className: "bar-chart" },
+      el("h3", { textContent: "Jumlah foto per MOR" }),
+      el("ul", { className: "bar-list" }, ...bars)));
+}
+
+// Tabel per MOR, gaya rekap SITICA: nama, titik, target, terisi, progress, foto, bar mini.
+function morTable(rows) {
+  const head = ["MOR", "Titik", "Target", "Terisi", "Progress", "Foto", ""].map((h) => el("th", { textContent: h }));
+  const body = rows.map((r) => {
+    const fill = el("i", {});
+    fill.style.width = `${r.pct}%`;
+    return el("tr", { className: r.mor === state.mor ? "is-active" : "", tabIndex: 0, onclick: () => setMor(r.mor === state.mor ? "" : r.mor) },
+      el("td", { className: "mor-name", textContent: r.mor }),
+      el("td", { className: "num", textContent: String(r.titik) }),
+      el("td", { className: "num", textContent: String(r.target) }),
+      el("td", { className: "num", textContent: String(r.filled) }),
+      el("td", { className: "num", textContent: `${r.pct}%` }),
+      el("td", { className: "num", textContent: String(r.photos) }),
+      el("td", {}, el("span", { className: "mor-bar", "aria-hidden": "true" }, fill)));
+  });
+  return el("div", { className: "table-wrap" },
+    el("table", { className: "mor-table" },
+      el("thead", {}, el("tr", {}, ...head)),
+      el("tbody", {}, ...body)));
+}
 function renderKpi() {
   const total = state.points.length;
   const modular = new Set(state.points.map((p) => p.modular).filter(Boolean));

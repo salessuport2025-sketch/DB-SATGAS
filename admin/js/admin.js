@@ -194,7 +194,11 @@
   function initUi(c) {
     var $ = function (id) { return document.getElementById(id); };
     var client = c.createClient();
-    var state = { items: [], locs: [], busy: {}, q: '', page: 1, size: 25, openKey: null, pick: {} };
+    var state = { items: [], locs: [], busy: {}, q: '', page: 1, size: 25, openKey: null, pick: {}, cat: '' };
+    var catSel = $('detailCat');
+    catSel.appendChild(el('option', { value: '', text: 'Semua kategori' }));
+    c.CATEGORIES.forEach(function (cat) { catSel.appendChild(el('option', { value: cat, text: cat })); });
+    catSel.addEventListener('change', function () { state.cat = catSel.value; renderDetail(); });
 
     // Foto utama per SPBU: kategori -> link yang dipilih. Diisi dari data server saat detail dibuka.
     function itemLink(it) { return it.link || it.foto_url || ''; }
@@ -375,11 +379,11 @@
       var list = $('photoList');
       list.textContent = '';
       var order = c.CATEGORIES;
-      var photos = row.items.slice().sort(function (a, b) {
+      var photos = row.items.filter(function (x) { return !state.cat || x.kategori === state.cat; }).sort(function (a, b) {
         var d = order.indexOf(a.kategori) - order.indexOf(b.kategori);
         return d || String(b.created_at).localeCompare(String(a.created_at));
       });
-      if (!photos.length) list.appendChild(el('p', { class: 'muted', text: 'Belum ada foto untuk SPBU ini.' }));
+      if (!photos.length) list.appendChild(el('p', { class: 'muted', text: state.cat ? 'Belum ada foto untuk kategori ini.' : 'Belum ada foto untuk SPBU ini.' }));
       photos.forEach(function (it) { list.appendChild(card(it)); });
       $('pickCount').textContent = photos.length ? pickCountText(row) : '';
     }
@@ -392,6 +396,8 @@
     // Detail SPBU tampil sebagai halaman penuh (bukan popup), menggantikan daftar.
     function openDetail(key) {
       state.openKey = key;
+      state.cat = '';
+      $('detailCat').value = '';
       var r0 = findRow(key);
       if (r0) pickMap(r0);
       setGalleryMsg('');
@@ -445,7 +451,7 @@
     }
 
     $('logout').addEventListener('click', function () {
-      fetch('/api/auth/logout', { method: 'POST' }).finally(function () { location.replace('/login'); });
+      fetch('/api/auth/logout', { method: 'POST' }).finally(function () { location.replace('/'); });
     });
 
     $('search').addEventListener('input', function (e) {
