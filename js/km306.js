@@ -23,6 +23,7 @@ function cell([key, label], p) {
 }
 
 function page(p, printedAt, base) {
+  // Judul halaman = nama SPBU, seperti judul slide di template.
   const info = [
     ["Titik", p.titik],
     ["Lokasi Modular", p.modular],
@@ -31,7 +32,7 @@ function page(p, printedAt, base) {
   return `<section class="page">
   <header class="head">
     ${logo(LOGO_FILES.danantara, "Danantara", "left", base)}
-    <div class="title"><h1>KM 306 B</h1><p>Dokumentasi SPBU Satgas</p></div>
+    <div class="title"><h1>KM 306 B ${esc(p.titik)}</h1><p>${esc(p.modular || "")} · Dokumentasi SPBU Satgas</p></div>
     ${logo(LOGO_FILES.pertamina, "Pertamina Retail", "right", base)}
   </header>
   <table class="info">${info}</table>
@@ -41,14 +42,14 @@ function page(p, printedAt, base) {
 }
 
 // Satu dokumen HTML berisi satu halaman per SPBU, urut sesuai daftar yang diberikan.
-export function buildKm306Html(points, { printedAt = "", base = "" } = {}) {
+export function buildKm306Html(points, { printedAt = "", base = "", title = "KM 306 B - Dokumentasi SPBU" } = {}) {
   const pages = points.map((p) => page(p, printedAt, base)).join("\n");
   return `<!doctype html>
 <html lang="id">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KM 306 B - Dokumentasi SPBU</title>
+<title>${esc(title)}</title>
 <style>
   @page { size: A4; margin: 10mm; }
   * { box-sizing: border-box; }

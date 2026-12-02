@@ -464,8 +464,7 @@ test('submit_ menyimpan beberapa foto satu kategori dalam satu sel dengan baris 
   assert.equal(names.length, 3);
   assert.match(names[1], /_1\.jpg$/, 'nama file diberi nomor kalau kategori punya beberapa foto');
   assert.match(names[2], /_2\.jpg$/);
-  assert.throws(() => ctx.submit_({ modular: 'Modular A', titik: 'KM 1', uploader: 'up-1', photos: { modular: ['A', 'B'], tenda: ['C'], equipment: ['D'], pra_ops: ['E'] } }), (e) => e.status === 400, 'lebih dari 3 foto per permintaan ditolak');
-  assert.throws(() => ctx.submit_({ modular: 'Modular A', titik: 'KM 1', uploader: 'up-1', photos: { pra_ops: Array(6).fill('AAAA') } }), (e) => e.status === 400);
+  assert.equal(ctx.submit_({ modular: 'Modular A', titik: 'KM 1', uploader: 'up-1', photos: { pra_ops: Array(6).fill('AAAA') } }).id, 'uuid-m', 'tidak ada batas jumlah foto');
 });
 
 test('kunci cache dipendekkan supaya link Maps yang panjang tidak melewati batas 250 karakter', () => {

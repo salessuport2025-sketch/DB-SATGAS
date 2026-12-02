@@ -1,6 +1,6 @@
 // Form publik upload foto Satgas. Tanpa build, tanpa login.
 // Kontrak API: GET /api/locations, POST /api/spbu, POST /api/submit, GET /api/mine
-import { MAX_PHOTOS, chunkPayloads, countPhotos, enqueueFiles, slotRoom } from './photos.js';
+import { chunkPayloads, countPhotos, enqueueFiles, slotRoom } from './photos.js';
 
 const SLOTS = [
   { key: 'pra_ops', title: 'Pra Ops (Terra, Commisioning)', items: '' },
@@ -161,7 +161,7 @@ function slotCard(s) {
   if (s.items) card.append(Object.assign(document.createElement('div'), { className: 'items', textContent: s.items }));
   card.append(
     thumbs,
-    Object.assign(document.createElement('div'), { className: 'count', textContent: `${list.length} dari ${MAX_PHOTOS} foto` }),
+    Object.assign(document.createElement('div'), { className: 'count', textContent: `${list.length} foto` }),
     btns,
   );
   return card;
@@ -172,7 +172,6 @@ function addFiles(slot, files) {
   if (!files.length) return;
   const r = enqueueFiles(state.queue, state.photos, slot, files);
   state.queue = r.queue;
-  if (r.skipped) setMsg('form-msg', `Maksimal ${MAX_PHOTOS} foto per kategori. ${r.skipped} foto tidak ditambahkan.`, true);
   else setMsg('form-msg', '');
   renderCards();
   nextCrop();
@@ -273,7 +272,7 @@ function finishCrop() {
   ctx.filter = 'none';
   sharpen(ctx, OUT_W, OUT_H);
   const list = state.photos[c.slot] || (state.photos[c.slot] = []);
-  if (list.length < MAX_PHOTOS) list.push(out.toDataURL('image/jpeg', 0.8));
+  list.push(out.toDataURL('image/jpeg', 0.8));
   state.crop = null;
   $('cropper').hidden = true;
   renderCards();

@@ -25,8 +25,6 @@ var RESPONSE_HEADER = ['Timestamp', 'Lokasi Modular Satgas', 'Gmaps Titik Satgas
   .concat(CATEGORIES.map(function (c) { return 'Status ' + CATEGORY_LABELS[c]; }))
   .concat(CATEGORIES.map(function (c) { return 'Terpilih ' + CATEGORY_LABELS[c]; })); // foto utama per kategori (diisi admin)
 var MAX_PHOTO_CHARS = 12 * 1024 * 1024;
-var MAX_PHOTOS_PER_KATEGORI = 3;   // satu permintaan maksimal 3 foto, dibagi ke kategori mana pun
-var MAX_PHOTOS_PER_REQUEST = 3;
 var TZ = 'Asia/Jakarta';
 
 function doPost(e) {
@@ -121,12 +119,10 @@ function submit_(p) {
   var total = 0;
   CATEGORIES.forEach(function (c) {
     var list = [].concat(photos[c] || []).map(function (x) { return str_(x); }).filter(Boolean);
-    if (list.length > MAX_PHOTOS_PER_KATEGORI) throw httpError_(400, 'maksimal ' + MAX_PHOTOS_PER_KATEGORI + ' foto per kategori');
     total += list.length;
     if (list.length) fotos[c] = list;
   });
   if (!total) throw httpError_(400, 'minimal satu foto');
-  if (total > MAX_PHOTOS_PER_REQUEST) throw httpError_(400, 'maksimal ' + MAX_PHOTOS_PER_REQUEST + ' foto per permintaan');
 
   var now = new Date();
   var stamp = Utilities.formatDate(now, TZ, 'yyyy-MM-dd_HHmm');
