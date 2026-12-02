@@ -10,7 +10,7 @@ export const onRequestPost = ({ request, env }) => handle(async () => {
     token,
     adminSecret,
     id: needText(b.id, 'id', 64),
-    kategori: needText(b.kategori, 'kategori', 32),
+    kategori: needText(b.kategori, 'kategori', 100),
     link: needText(b.link, 'link', 500),
   }));
 });
