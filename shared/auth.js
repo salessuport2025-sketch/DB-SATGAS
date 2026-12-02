@@ -33,3 +33,14 @@ export async function ppSession(token) {
   const data = await res.json().catch(() => ({}));
   return data.success ? data.user : null;
 }
+
+// Verifikasi admin di Pages (bukan di Apps Script). Sesi Petrol Patrol dicek di sini, lalu Apps Script
+// menerima ADMIN_SHARED_SECRET dari env Pages. Kalau secret belum diatur, tolak (fail closed).
+export async function requireStaff(request, env) {
+  const token = requireToken(request);
+  const user = await ppSession(token);
+  if (!staffRole(user)) throw new HttpError(401, 'Login master atau pusat HO diperlukan');
+  const adminSecret = env.ADMIN_SHARED_SECRET || '';
+  if (!adminSecret) throw new HttpError(503, 'ADMIN_SHARED_SECRET belum diatur di Cloudflare Pages');
+  return { token, adminSecret };
+}
