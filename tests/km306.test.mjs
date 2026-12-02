@@ -8,13 +8,15 @@ const pt = (over = {}) => ({
 });
 
 test('setiap SPBU jadi satu halaman dengan enam kotak kategori', () => {
-  const html = buildKm306Html([pt(), pt({ titik: 'KM 2' })], { printedAt: '2 Des 2026' });
+  const html = buildKm306Html([pt(), pt({ titik: 'KM 2' })], {});
   assert.equal((html.match(/<section class="page">/g) || []).length, 2);
   assert.equal((html.match(/class="cell"/g) || []).length, CATEGORIES.length * 2);
   assert.match(html, /<h1 class="title">KM 306 B<\/h1>/);
   assert.doesNotMatch(html, /KM 306 B KM 306 B/);
   assert.match(html, /Danantara/);
   assert.match(html, /Pertamina Retail/);
+  assert.match(html, /www\.pertaminaretail\.com/);
+  assert.doesNotMatch(html, /Dicetak/);
 });
 
 test('foto utama dari pilihan admin dipakai, lalu foto diterima, lalu kotak kosong', () => {
