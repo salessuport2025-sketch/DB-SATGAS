@@ -173,6 +173,10 @@ function adminDeletePhoto_(p) {
   if (left.length === linksOf_(row.links[kategori]).length) throw httpError_(404, 'foto tidak ditemukan pada baris ini');
   var sh = responseSheet_();
   sh.getRange(row.row, lay.photo[CATEGORIES.indexOf(kategori)] + 1).setValue(left.join('\n'));
+  // Kalau tidak ada foto tersisa di kategori ini, status kategori ikut dikosongkan (tidak ada sisa di sheet).
+  if (!left.length && lay.status[CATEGORIES.indexOf(kategori)] >= 0) {
+    sh.getRange(row.row, lay.status[CATEGORIES.indexOf(kategori)] + 1).setValue('');
+  }
   if (row.selected[kategori] === link && lay.selected[CATEGORIES.indexOf(kategori)] >= 0) {
     sh.getRange(row.row, lay.selected[CATEGORIES.indexOf(kategori)] + 1).setValue('');
   }

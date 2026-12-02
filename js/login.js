@@ -41,7 +41,10 @@ export function bindLoginForm(form) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Login gagal.");
-      location.replace("/admin/");
+      // Dari beranda, pindah ke admin dengan riwayat baru supaya Back kembali ke beranda.
+      // Dari halaman /login/, ganti halamannya supaya Back tidak kembali ke form login.
+      if (location.pathname.startswith("/login")) location.replace("/admin/");
+      else location.assign("/admin/");
     } catch (err) {
       msg.textContent = err.message;
       pw.value = "";
