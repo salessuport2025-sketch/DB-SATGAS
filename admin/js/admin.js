@@ -199,7 +199,7 @@
     var $ = function (id) { return document.getElementById(id); };
     var params = new URLSearchParams(root.location ? root.location.search : '');
     var client = c.createClient({ mock: params.get('mock') === '1' });
-    var state = { items: [], locs: [], busy: {}, q: '', page: 1, size: 25, openKey: null, tab: c.CATEGORIES[0] };
+    var state = { items: [], locs: [], busy: {}, q: '', page: 1, size: 25, openKey: null };
 
     function el(tag, attrs, kids) {
       var n = document.createElement(tag);
@@ -226,7 +226,7 @@
         tbody.appendChild(el('tr', {}, [el('td', { colspan: 3 + c.CATEGORIES.length, text: 'Tidak ada data' })]));
       }
       pg.rows.forEach(function (r) {
-        var open = function () { openGallery(r.key); };
+        var open = function () { openDetail(r.key); };
         var sudah = c.CATEGORIES.filter(function (cat) { return r.ada[cat] > 0; }).length;
         var cells = [el('td', { class: 'sticky c1', text: r.modular }), el('td', { text: r.titik }),
           el('td', { class: 'num', text: sudah + '/' + c.CATEGORIES.length })];
@@ -253,7 +253,6 @@
 
     function card(it) {
       var src = c.safeImgUrl(it.foto_url);
-      var diterima = it.status === 'diterima';
       var media = src
         ? el('img', { src: src, alt: 'Foto ' + it.kategori + ' dari ' + (it.uploader || '-'), loading: 'lazy',
           on: {
@@ -261,7 +260,6 @@
             error: function () { var full = c.driveFullUrl(this.src); if (full && this.src !== full) this.src = full; }
           } })
         : el('div', { class: 'noimg', text: 'Foto tidak tersedia' });
-      var ditolak = it.status === 'ditolak';
       var mk = function (status, label) {
         var on = it.status === status;
         var b = el('button', {
@@ -274,53 +272,57 @@
         if (state.busy[it.id]) b.disabled = true;
         return b;
       };
+      var diterima = it.status === 'diterima';
+      var ditolak = it.status === 'ditolak';
       var badge = diterima ? 'Diterima' : ditolak ? 'Ditolak' : 'Menunggu';
-      return el('figure', { class: 'card-foto' + (diterima ? ' is-diterima' : ditolak ? ' is-ditolak' : '') }, [
-        media,
-        el('figcaption', {}, [
-          el('div', { class: 'muted', text: (it.uploader || '-') + ' · ' + c.fmtDate(it.created_at) + ' · ' + badge }),
-          el('div', { class: 'card-actions' }, [mk('diterima', 'Diterima'), mk('ditolak', 'Tolak')])
-        ])
+      return el('article', { class: 'photo-row' + (diterima ? ' is-diterima' : ditolak ? ' is-ditolak' : '') }, [
+        el('figure', { class: 'photo-media' }, [
+          media,
+          el('figcaption', {}, [
+            el('div', { class: 'photo-cat', text: it.kategori }),
+            el('div', { class: 'muted', text: (it.uploader || '-') + ' · ' + c.fmtDate(it.created_at) + ' · ' + badge })
+          ])
+        ]),
+        el('div', { class: 'photo-pick' }, [mk('diterima', '✓ Diterima'), mk('ditolak', '✕ Tolak')])
       ]);
     }
 
-    function renderGallery() {
+    function renderDetail() {
       var row = findRow(state.openKey);
-      if (!row) { $('gallery').close(); return; }
-      $('galleryTitle').textContent = row.modular + ' · ' + row.titik;
-      var tabs = $('tabs');
-      tabs.textContent = '';
-      c.CATEGORIES.forEach(function (cat) {
-        var n = row.items.filter(function (i) { return i.kategori === cat; }).length;
-        tabs.appendChild(el('button', {
-          type: 'button',
-          role: 'tab',
-          class: cat === state.tab ? 'tab active' : 'tab',
-          'aria-selected': String(cat === state.tab),
-          text: cat + ' (' + n + ')',
-          on: { click: function () { state.tab = cat; renderGallery(); } }
-        }));
+      if (!row) { closeDetail(); return; }
+      $('detailTitle').textContent = row.titik;
+      $('detailSub').textContent = row.modular;
+      var list = $('photoList');
+      list.textContent = '';
+      var order = c.CATEGORIES;
+      var photos = row.items.slice().sort(function (a, b) {
+        var d = order.indexOf(a.kategori) - order.indexOf(b.kategori);
+        return d || String(b.created_at).localeCompare(String(a.created_at));
       });
-      var grid = $('grid');
-      grid.textContent = '';
-      var photos = row.items
-        .filter(function (i) { return i.kategori === state.tab; })
-        .sort(function (a, b) { return String(b.created_at).localeCompare(String(a.created_at)); });
-      if (!photos.length) grid.appendChild(el('p', { class: 'muted', text: 'Belum ada foto di kategori ini.' }));
-      photos.forEach(function (it) { grid.appendChild(card(it)); });
+      if (!photos.length) list.appendChild(el('p', { class: 'muted', text: 'Belum ada foto untuk SPBU ini.' }));
+      photos.forEach(function (it) { list.appendChild(card(it)); });
     }
 
     function refresh() {
       renderTable();
-      if ($('gallery').open) renderGallery();
+      if (!$('detail').hidden) renderDetail();
     }
 
-    function openGallery(key) {
+    // Detail SPBU tampil sebagai halaman penuh (bukan popup), menggantikan daftar.
+    function openDetail(key) {
       state.openKey = key;
-      state.tab = c.CATEGORIES[0];
       setGalleryMsg('');
-      renderGallery();
-      $('gallery').showModal();
+      renderDetail();
+      $('app').hidden = true;
+      $('detail').hidden = false;
+      window.scrollTo(0, 0);
+    }
+
+    function closeDetail() {
+      state.openKey = null;
+      $('detail').hidden = true;
+      $('app').hidden = false;
+      renderTable();
     }
 
     // Diterima atau Tolak per foto. Tampilan langsung berubah, dikembalikan jika server menolak.
@@ -378,7 +380,8 @@
 
     $('prev').addEventListener('click', function () { state.page -= 1; renderTable(); });
     $('next').addEventListener('click', function () { state.page += 1; renderTable(); });
-    $('galleryClose').addEventListener('click', function () { $('gallery').close(); });
+    $('detailBack').addEventListener('click', closeDetail);
+    $('detailSave').addEventListener('click', closeDetail);
     $('lbClose').addEventListener('click', function () { $('lightbox').close(); });
 
     load().catch(function (err) {

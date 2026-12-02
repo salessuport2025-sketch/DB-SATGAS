@@ -389,3 +389,6 @@ td.empty { text-align: center; color: var(--ink-muted); padding: 24px 12px; curs
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+#panel-back[hidden] { display: none !important; }
+#panel-back { display: inline-grid; place-items: center; text-decoration: none; }
