@@ -91,3 +91,6 @@ input:focus { outline: 2px solid var(--brand); outline-offset: 0; border-color: 
 .locked-label { display: block; margin-top: 6px; font-size: 12px; color: var(--muted); }
 .locked-label:first-child { margin-top: 0; }
 .locked-info strong { display: block; font-size: 16px; }
+
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 16px); max-width: calc(100% - 32px); padding: 12px 18px; border-radius: 10px; background: var(--ok, #1b7f3b); color: #fff; font-size: 15px; box-shadow: 0 6px 20px rgba(0,0,0,.2); opacity: 0; transition: opacity .25s, transform .25s; z-index: 1000; pointer-events: none; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
