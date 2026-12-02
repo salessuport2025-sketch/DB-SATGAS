@@ -83,20 +83,19 @@ test('resolveMaps_ mengembalikan null dan tidak fetch kalau link kosong atau gag
   assert.equal(resolveMaps_('https://maps.app.goo.gl/abc'), null);
 });
 
-test('checkAdmin_ menerima master dan pusat HO, menolak lainnya', () => {
-  const session = (user) => () => ({ getContentText: () => JSON.stringify({ success: true, user }) });
-  const run = (fetchImpl, p) => {
-    const ctx = { UrlFetchApp: { fetch: fetchImpl }, CacheService: { getScriptCache: () => ({ get: () => null, put: () => {} }) }, Utilities: {} };
+test('checkAdmin_ hanya menerima shared secret yang sama dengan Script Property, tanpa UrlFetchApp', () => {
+  const run = (props, p) => {
+    const ctx = { PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props[k] || null }) },
+      UrlFetchApp: { fetch: () => { throw new Error('tidak boleh fetch'); } }, Utilities: {} };
     vm.createContext(ctx);
     vm.runInContext(src + '\n;this.check = checkAdmin_;', ctx);
     try { ctx.check(p); return 'ok'; } catch (e) { return e.status; }
   };
-  assert.equal(run(session({ role: 'MASTER_ADMIN' }), { token: 't' }), 'ok');
-  assert.equal(run(session({ role: 'PUSAT', regionIds: [] }), { token: 't' }), 'ok');
-  assert.equal(run(session({ role: 'PUSAT', regionIds: ['R1'] }), { token: 't' }), 401);
-  assert.equal(run(session({ role: 'ABH' }), { token: 't' }), 401);
-  assert.equal(run(() => ({ getContentText: () => 'bukan json' }), { token: 't' }), 401);
-  assert.equal(run(() => { throw new Error('tidak boleh fetch'); }, { token: '' }), 401);
+  const props = { ADMIN_SHARED_SECRET: 'rahasia-123' };
+  assert.equal(run(props, { adminSecret: 'rahasia-123' }), 'ok');
+  assert.equal(run(props, { adminSecret: 'salah' }), 401);
+  assert.equal(run(props, { token: 'lama-saja' }), 401);
+  assert.equal(run({}, { adminSecret: '' }), 500);
 });
 
 test('tsText_ mengubah Date ke teks Jakarta dan membiarkan teks', () => {

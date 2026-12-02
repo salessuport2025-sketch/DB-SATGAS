@@ -852,18 +852,12 @@ function thumb_(url, sz) {
   return id ? 'https://drive.google.com/thumbnail?id=' + id + '&sz=' + sz : '';
 }
 
-// Token sesi Petrol Patrol dicek ke Petrol Patrol. Hanya Master (MASTER_ADMIN) dan Pusat HO yang lolos.
+// Admin dicek di Cloudflare Pages (sesi Petrol Patrol). Pages mengirim ADMIN_SHARED_SECRET yang sama dengan
+// Script Property ADMIN_SHARED_SECRET. Tidak ada UrlFetchApp di sini, jadi tidak butuh izin external_request.
 function checkAdmin_(p) {
-  var token = str_(p.token);
-  if (!token) throw httpError_(401, 'Login diperlukan');
-  var res = UrlFetchApp.fetch('https://petrol-patrol-dnu.pages.dev/api/auth/session', {
-    headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
-  var data = {};
-  try { data = JSON.parse(res.getContentText()); } catch (err) { data = {}; }
-  var user = data.success ? data.user : null;
-  var role = str_(user && user.role).toUpperCase();
-  var pusatHo = role === 'PUSAT' && !(user.regionIds || []).length;
-  if (role !== 'MASTER_ADMIN' && !pusatHo) throw httpError_(401, 'Login master atau pusat HO diperlukan');
+  var secret = PropertiesService.getScriptProperties().getProperty('ADMIN_SHARED_SECRET') || '';
+  if (!secret) throw httpError_(500, 'ADMIN_SHARED_SECRET belum diatur di Script Properties');
+  if (str_(p.adminSecret) !== secret) throw httpError_(401, 'Login master atau pusat HO diperlukan');
 }
 
 function prop_(k) {
