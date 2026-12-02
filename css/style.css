@@ -433,9 +433,10 @@ td.empty { text-align: center; color: var(--ink-muted); padding: 24px 12px; curs
 .donut-label span { font-size: 12px; opacity: .85; }
 .table-wrap { overflow-x: auto; }
 .mor-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-.mor-table th, .mor-table td { padding: 8px 10px; border-bottom: 1px solid var(--line, #e3e8ee); text-align: left; }
+.mor-table th, .mor-table td { padding: 8px 10px; border-bottom: 1px solid var(--line, #e3e8ee); text-align: center; }
+.mor-table .mor-name { text-align: left; }
 .mor-table th { background: var(--head, #f1f5f8); font-weight: 600; white-space: nowrap; }
-.mor-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.mor-table .num { font-variant-numeric: tabular-nums; }
 .mor-table tbody tr { cursor: pointer; }
 .mor-table tbody tr:hover, .mor-table tbody tr.is-active { background: var(--hover, #eef5fb); }
 .mor-table .mor-bar { width: 140px; }
