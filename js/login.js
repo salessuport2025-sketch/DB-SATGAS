@@ -43,7 +43,7 @@ export function bindLoginForm(form) {
       if (!res.ok) throw new Error(data.error || "Login gagal.");
       // Dari beranda, pindah ke admin dengan riwayat baru supaya Back kembali ke beranda.
       // Dari halaman /login/, ganti halamannya supaya Back tidak kembali ke form login.
-      if (location.pathname.startswith("/login")) location.replace("/admin/");
+      if (location.pathname.startsWith("/login")) location.replace("/admin/");
       else location.assign("/admin/");
     } catch (err) {
       msg.textContent = err.message;
