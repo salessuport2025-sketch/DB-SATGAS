@@ -1,8 +1,8 @@
 // Aturan daftar foto per kategori, dipisah dari DOM supaya bisa dites. Dipakai form/js/app.js.
-// Satu kategori boleh berisi beberapa foto (maks MAX_PHOTOS). Setiap foto sudah di-crop 4:3 dan di-enhance di editor.
-// Satu permintaan kirim memuat maksimal REQUEST_PHOTOS foto. Kalau lebih, dipecah jadi beberapa permintaan.
+// Satu kategori boleh berisi berapa pun foto. Setiap foto sudah di-crop 4:3 dan di-enhance di editor.
+// Pengiriman dipecah bertahap (REQUEST_PHOTOS foto per permintaan) hanya supaya tiap kiriman ringan. Ini tidak membatasi jumlah foto.
 
-export const MAX_PHOTOS = 3;
+export const MAX_PHOTOS = Infinity;
 export const REQUEST_PHOTOS = 3;
 
 // Berapa foto lagi yang masih boleh masuk ke satu kategori (tanpa antrean).
@@ -30,7 +30,7 @@ export function payloadPhotos(photos, slots) {
   return out;
 }
 
-// Pecah isi per kategori jadi beberapa permintaan, masing-masing maksimal REQUEST_PHOTOS foto. Urutan kategori dijaga.
+// Pecah isi per kategori jadi beberapa permintaan kirim bertahap, masing-masing REQUEST_PHOTOS foto. Urutan kategori dijaga.
 export function chunkPayloads(photos, slots, size = REQUEST_PHOTOS) {
   const flat = [];
   for (const key of slots) {

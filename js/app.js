@@ -509,7 +509,13 @@ function exportPdf() {
   if (!w) return setPdfMsg("Pop-up diblokir. Izinkan pop-up untuk situs ini, lalu coba lagi.");
   const printedAt = new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" });
   w.document.open();
-  w.document.write(buildKm306Html(picks, { printedAt, base: new URL("./", location.href).href }));
+  // Nama file PDF diambil dari judul dokumen: nama SPBU kalau satu, ringkasan kalau banyak.
+  const names = picks.map((p) => p.titik || "(tanpa nama)");
+  const label = all ? `Semua SPBU (${picks.length})`
+    : names.length === 1 ? names[0]
+    : `${names[0]} dan ${names.length - 1} SPBU lainnya`;
+  const title = `KM 306 B ${label}`.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
+  w.document.write(buildKm306Html(picks, { printedAt, title, base: new URL("./", location.href).href }));
   w.document.close();
   // Cetak setelah semua gambar selesai dimuat (atau setelah batas waktu).
   const imgs = [...w.document.images].filter((img) => !img.complete);
