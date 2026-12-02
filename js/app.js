@@ -515,7 +515,7 @@ function exportPdf() {
     : names.length === 1 ? names[0]
     : `${names[0]} dan ${names.length - 1} SPBU lainnya`;
   const title = `KM 306 B ${label}`.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
-  w.document.write(buildKm306Html(picks, { printedAt, title, base: new URL("./", location.href).href }));
+  w.document.write(buildKm306Html(picks, { printedAt, title }));
   w.document.close();
   // Cetak setelah semua gambar selesai dimuat (atau setelah batas waktu).
   const imgs = [...w.document.images].filter((img) => !img.complete);
