@@ -1,4 +1,4 @@
-// Template KM 306 B: satu halaman A4 landscape per SPBU, judul "KM 306 B <nama SPBU>", logo Danantara kiri atas
+// Template KM 306 B: satu halaman A4 landscape per SPBU, judul hanya nama SPBU, logo Danantara kiri atas
 // dan Pertamina Retail kanan atas, enam kategori dalam grid 3 x 2 dengan keterangan di bawah setiap foto.
 // Fungsi murni (tanpa DOM) supaya bisa dites di Node. Halaman dibuka di jendela baru lalu dicetak sebagai PDF.
 import { CATEGORIES, mainPhoto } from "./core.js";
@@ -26,7 +26,7 @@ function page(p, printedAt) {
   return `<section class="page">
   <header class="head">
     ${logo(LOGO_DATA.danantara, "Danantara", "left")}
-    <h1 class="title">KM 306 B ${esc(p.titik)}</h1>
+    <h1 class="title">${esc(p.titik)}</h1>
     ${logo(LOGO_DATA.pertamina, "Pertamina Retail", "right")}
   </header>
   <div class="grid">${CATEGORIES.map((c) => cell(c, p)).join("")}</div>
@@ -35,7 +35,7 @@ function page(p, printedAt) {
 }
 
 // Satu dokumen HTML berisi satu halaman per SPBU, urut sesuai daftar yang diberikan.
-export function buildKm306Html(points, { printedAt = "", title = "KM 306 B - Dokumentasi SPBU" } = {}) {
+export function buildKm306Html(points, { printedAt = "", title = "Dokumentasi SPBU" } = {}) {
   const pages = points.map((p) => page(p, printedAt)).join("\n");
   return `<!doctype html>
 <html lang="id">
