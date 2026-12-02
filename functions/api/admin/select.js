@@ -15,7 +15,7 @@ export const onRequestPost = ({ request, env }) => handle(async () => {
     return {
       modular: needText(x.modular, 'modular', 200),
       titik: needText(x.titik, 'titik', 200),
-      kategori: needText(x.kategori, 'kategori', 32),
+      kategori: needText(x.kategori, 'kategori', 100),
       id: needText(x.id, 'id', 64),
       link: typeof x.link === 'string' ? x.link.trim().slice(0, 500) : '',
     };

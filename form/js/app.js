@@ -260,6 +260,39 @@ function sharpen(ctx, w, h) {
   ctx.putImageData(img, 0, 0);
 }
 
+// Putar 90 derajat atau balik horizontal. Foto yang sudah diputar dipakai ulang di editor; zoom dan posisi direset.
+let turning = false;
+function transformCrop(op) {
+  const c = state.crop;
+  if (!c || turning) return;
+  turning = true;
+  const w = c.img.naturalWidth, h = c.img.naturalHeight;
+  const quarter = op !== 'flip';
+  const cv = document.createElement('canvas');
+  cv.width = quarter ? h : w;
+  cv.height = quarter ? w : h;
+  const ctx = cv.getContext('2d');
+  ctx.translate(cv.width / 2, cv.height / 2);
+  if (op === 'cw') ctx.rotate(Math.PI / 2);
+  if (op === 'ccw') ctx.rotate(-Math.PI / 2);
+  if (op === 'flip') ctx.scale(-1, 1);
+  ctx.drawImage(c.img, -w / 2, -h / 2);
+  const img = new Image();
+  img.onload = () => {
+    turning = false;
+    c.img = img;
+    c.s0 = Math.max(FW / img.naturalWidth, FH / img.naturalHeight);
+    c.zoom = 1;
+    c.ox = FW / 2 - (img.naturalWidth * c.s0) / 2;
+    c.oy = FH / 2 - (img.naturalHeight * c.s0) / 2;
+    $('zoom').value = '1';
+    clampCrop();
+    drawCrop();
+  };
+  img.onerror = () => { turning = false; setMsg('form-msg', 'Foto tidak bisa diputar. Coba lagi.', true); };
+  img.src = cv.toDataURL('image/png');
+}
+
 function finishCrop() {
   const c = state.crop;
   const out = document.createElement('canvas');
@@ -299,6 +332,9 @@ function finishCrop() {
   cv.addEventListener('pointerup', end);
   cv.addEventListener('pointercancel', end);
   $('zoom').addEventListener('input', (e) => setZoom(parseFloat(e.target.value)));
+  $('rot-l').addEventListener('click', () => transformCrop('ccw'));
+  $('rot-r').addEventListener('click', () => transformCrop('cw'));
+  $('flip').addEventListener('click', () => transformCrop('flip'));
   $('crop-ok').addEventListener('click', finishCrop);
   $('crop-cancel').addEventListener('click', () => {
     state.crop = null;
