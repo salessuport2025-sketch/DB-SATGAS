@@ -365,7 +365,11 @@ $('confirm-yes').addEventListener('click', async () => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ modular: loc.modular, titik: loc.titik, uploader: state.uploader, photos }),
     });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
+    if (!res.ok) {
+      // Tampilkan pesan asli dari server (mis. batas ukuran atau respons Apps Script), bukan hanya kode status.
+      const body = await res.json().catch(() => ({}));
+      throw new Error(body.error || ('HTTP ' + res.status));
+    }
     $('confirm').hidden = true;
     $('done').hidden = false;
     notifyParent('submitted');
