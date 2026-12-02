@@ -1,5 +1,5 @@
 import {
-  CATEGORIES, progressByMor, normalizePoints, pageOf, completeness, searchPoints, sortPoints, pointLabel, findPoint,
+  CATEGORIES, progressByMor, morNames, inMor, progressByCategory, normalizePoints, pageOf, completeness, searchPoints, sortPoints, pointLabel, findPoint,
   spbuUrl, spbuFromSearch, findSpbu, driveFullUrl,
 } from "./core.js";
 import { openUpload, closeUpload, isUploadOpen } from "./upload.js";
@@ -17,6 +17,7 @@ const SPBU_REF = spbuFromSearch(location.search);
 if (SPBU_REF) document.body.classList.add("single");
 
 const state = {
+  mor: "",
   points: [], sorted: [], loaded: false, fitted: false,
   point: null,            // SPBU yang kartunya terbuka
   selected: null,         // SPBU yang disorot di peta dan rekap
@@ -110,7 +111,12 @@ function renderMap() {
 
 // Sorot SPBU terpilih: lingkaran lebih besar dengan garis biru, digambar pada lingkaran itu sendiri.
 function refreshHighlight() {
-  for (const { m, p } of markerByKey.values()) paint(m, p);
+  for (const { m, p } of markerByKey.values()) {
+    const on = inMor(p, state.mor);
+    const level = completeness(p).level;
+    m.setStyle({ fillColor: on ? LEVEL_COLOR[level] : "#c9ced6", fillOpacity: on ? 1 : 0.7 });
+    paint(m, p);
+  }
   const sel = state.selected && markerByKey.get(keyOf(state.selected));
   if (sel) sel.m.bringToFront();
 }
@@ -133,18 +139,55 @@ function countUp(node, to) {
 }
 
 // Progress per MOR di atas Rekap SPBU: persen kategori terisi dan jumlah foto.
+// Pilih MOR dari daftar atau dari kartu progress: peta, rekap, dan progress ikut berubah.
+function setMor(mor) {
+  state.mor = mor;
+  state.recapPage = 1;
+  const sel = $("mor-select");
+  if (sel) sel.value = mor;
+  refreshHighlight();
+  renderMorProgress();
+  renderRecap();
+  const inside = state.points.filter((p) => inMor(p, mor) && hasCoords(p));
+  if (mor && inside.length) map.fitBounds(inside.map((p) => [p.lat, p.lng]), { padding: [40, 40], maxZoom: 12 });
+}
+
+function renderMorSelect() {
+  const sel = $("mor-select");
+  if (!sel || sel.options.length) return;
+  sel.append(el("option", { value: "", textContent: "Semua MOR" }));
+  for (const m of morNames(state.points)) sel.append(el("option", { value: m, textContent: m }));
+  sel.addEventListener("change", () => setMor(sel.value));
+}
+
+function renderCatProgress() {
+  const box = $("cat-progress");
+  if (!box) return;
+  const scope = state.points.filter((p) => inMor(p, state.mor));
+  box.replaceChildren(...progressByCategory(scope).map((r) => {
+    const fill = el("i", {});
+    fill.style.width = `${r.pct}%`;
+    return el("li", { className: "cat-row" },
+      el("span", { textContent: r.label.split(" (")[0] }),
+      el("span", { className: "mor-bar", "aria-hidden": "true" }, fill),
+      el("span", { className: "muted", textContent: `${r.filled}/${r.target} titik · ${r.photos} foto · ${r.pct}%` }));
+  }));
+}
+
 function renderMorProgress() {
   const box = $("mor-progress");
   if (!box) return;
   const rows = progressByMor(state.points);
   const totalPhotos = rows.reduce((n, r) => n + r.photos, 0);
   $("mor-total").textContent = `${totalPhotos} foto terupload`;
+  renderMorSelect();
+  renderCatProgress();
   box.replaceChildren(...rows.map((r) => {
     const fill = el("i", {});
     fill.style.width = `${r.pct}%`;
     const cats = CATEGORIES.map(([k, label]) =>
       el("li", { textContent: `${label.split(" (")[0]}: ${r.perCat[k]}/${r.titik}` }));
-    return el("article", { className: "mor-card" },
+    return el("article", { className: "mor-card" + (r.mor === state.mor ? " is-active" : ""), role: "button", tabIndex: 0, onclick: () => setMor(r.mor === state.mor ? "" : r.mor) },
       el("div", { className: "mor-head" },
         el("strong", { textContent: r.mor }),
         el("span", { className: "mor-pct", textContent: `${r.pct}%` })),
@@ -232,7 +275,7 @@ function recapItem(p, no) {
 }
 
 function renderRecap() {
-  const found = searchPoints(state.sorted, state.query);
+  const found = searchPoints(state.sorted, state.query).filter((p) => inMor(p, state.mor));
   const { items, page, pages } = pageOf(found, state.recapPage, state.recapSize);
   state.recapPage = page;
 

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { progressByMor, normalizePoints, safeUrl, pageOf, completeness, hasPhotosIn, sortPoints, searchPoints, spbuUrl, spbuFromSearch, findSpbu, pointLabel, findPoint, CATEGORIES, driveFullUrl } from "../js/core.js";
+import { morNames, inMor, progressByCategory, progressByMor, normalizePoints, safeUrl, pageOf, completeness, hasPhotosIn, sortPoints, searchPoints, spbuUrl, spbuFromSearch, findSpbu, pointLabel, findPoint, CATEGORIES, driveFullUrl } from "../js/core.js";
 
 test("safeUrl hanya menerima http dan https", () => {
   assert.equal(safeUrl("https://a.id/x.jpg"), "https://a.id/x.jpg");
@@ -143,4 +143,16 @@ test("progressByMor: target titik x 6, progress kategori terisi, jumlah foto bol
   assert.equal(rows[1].target, 6);
   assert.equal(rows[1].filled, 1);
   assert.equal(rows[1].pct, 17);
+});
+
+test("morNames, inMor, progressByCategory: filter per MOR dan progress per kategori", () => {
+  const a = pt("M1", "A", { modular: ["x"] }); a.mor = "MOR I";
+  const b = pt("M2", "B", { modular: ["y", "z"] }); b.mor = "MOR II";
+  const c = pt("M3", "C"); c.mor = "";
+  assert.deepEqual(morNames([a, b, c]), ["MOR I", "MOR II"]);
+  assert.equal(inMor(a, ""), true);
+  assert.equal(inMor(a, "MOR I"), true);
+  assert.equal(inMor(b, "MOR I"), false);
+  const cat = progressByCategory([a, b]).find((r) => r.key === "modular");
+  assert.deepEqual([cat.filled, cat.target, cat.photos, cat.pct], [2, 2, 3, 100]);
 });

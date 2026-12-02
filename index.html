@@ -80,8 +80,14 @@
         <h2 id="mor-title">Progress per MOR</h2>
         <p class="muted">Target = jumlah titik × 6 kategori. Progress = kategori yang sudah ada foto.</p>
       </div>
-      <p id="mor-total" class="muted"></p>
+      <div class="tools">
+        <label class="field-inline">MOR
+          <select id="mor-select" aria-label="Filter MOR"></select>
+        </label>
+        <p id="mor-total" class="muted"></p>
+      </div>
     </div>
+    <ul id="cat-progress" class="cat-progress" aria-label="Progress per kategori"></ul>
     <div id="mor-progress" class="mor-grid"></div>
   </section>
 

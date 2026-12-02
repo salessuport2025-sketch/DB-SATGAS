@@ -88,6 +88,26 @@ export function completeness(p) {
   return { filled, total, level };
 }
 
+// Daftar MOR unik (urut), untuk pilihan filter.
+export function morNames(points) {
+  return [...new Set(points.map((p) => (p.mor || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "id"));
+}
+
+// Titik masuk filter MOR? Kosong berarti semua MOR.
+export function inMor(p, mor) {
+  return !mor || (p.mor || "").trim() === mor;
+}
+
+// Progress per kategori untuk himpunan titik (mis. satu MOR atau semua).
+export function progressByCategory(points) {
+  return CATEGORIES.map(([key, label]) => {
+    const filled = points.filter((p) => (p.areas?.[key]?.length ?? 0) > 0).length;
+    const photos = points.reduce((n, p) => n + (p.areas?.[key]?.length ?? 0), 0);
+    const target = points.length;
+    return { key, label, filled, target, photos, pct: target ? Math.round((filled / target) * 100) : 0 };
+  });
+}
+
 // Progress per MOR. Target = jumlah titik x 6 kategori. Progress = kategori yang sudah ada fotonya.
 // photos = jumlah semua foto (satu kategori boleh berisi lebih dari satu foto).
 export function progressByMor(points) {
