@@ -552,7 +552,6 @@ function exportPdf() {
   if (!picks.length) return setPdfMsg("Pilih minimal satu SPBU, atau centang ALL.");
   const w = window.open("", "_blank");
   if (!w) return setPdfMsg("Pop-up diblokir. Izinkan pop-up untuk situs ini, lalu coba lagi.");
-  const printedAt = new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" });
   w.document.open();
   // Nama file PDF diambil dari judul dokumen: nama SPBU kalau satu, ringkasan kalau banyak.
   const names = picks.map((p) => p.titik || "(tanpa nama)");
@@ -560,7 +559,7 @@ function exportPdf() {
     : names.length === 1 ? names[0]
     : `${names[0]} dan ${names.length - 1} SPBU lainnya`;
   const title = `${label}`.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
-  w.document.write(buildKm306Html(picks, { printedAt, title }));
+  w.document.write(buildKm306Html(picks, { title }));
   w.document.close();
   // Cetak setelah semua gambar selesai dimuat (atau setelah batas waktu).
   const imgs = [...w.document.images].filter((img) => !img.complete);
