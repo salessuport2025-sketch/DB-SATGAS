@@ -1,7 +1,9 @@
 // Aturan daftar foto per kategori, dipisah dari DOM supaya bisa dites. Dipakai form/js/app.js.
 // Satu kategori boleh berisi beberapa foto (maks MAX_PHOTOS). Setiap foto sudah di-crop 4:3 dan di-enhance di editor.
+// Satu permintaan kirim memuat maksimal REQUEST_PHOTOS foto. Kalau lebih, dipecah jadi beberapa permintaan.
 
-export const MAX_PHOTOS = 5;
+export const MAX_PHOTOS = 3;
+export const REQUEST_PHOTOS = 3;
 
 // Berapa foto lagi yang masih boleh masuk ke satu kategori (tanpa antrean).
 export function slotRoom(photos, slot) {
@@ -24,6 +26,24 @@ export function payloadPhotos(photos, slots) {
   for (const key of slots) {
     const list = (photos[key] || []).map((url) => url.split(',')[1]).filter(Boolean);
     if (list.length) out[key] = list;
+  }
+  return out;
+}
+
+// Pecah isi per kategori jadi beberapa permintaan, masing-masing maksimal REQUEST_PHOTOS foto. Urutan kategori dijaga.
+export function chunkPayloads(photos, slots, size = REQUEST_PHOTOS) {
+  const flat = [];
+  for (const key of slots) {
+    for (const url of photos[key] || []) {
+      const b64 = url.split(',')[1];
+      if (b64) flat.push({ key, b64 });
+    }
+  }
+  const out = [];
+  for (let i = 0; i < flat.length; i += size) {
+    const part = {};
+    for (const { key, b64 } of flat.slice(i, i + size)) (part[key] = part[key] || []).push(b64);
+    out.push(part);
   }
   return out;
 }

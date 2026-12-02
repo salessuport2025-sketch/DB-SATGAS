@@ -34,6 +34,21 @@ function toCoord(v, min, max) {
 }
 
 // Satu foto: { url, diterima }. Menerima objek { url, status } dari API, atau string (format lama, dianggap menunggu).
+// Foto utama per kategori yang dipilih admin: {kategori: url | null}. Kategori tanpa pilihan bernilai null.
+function mainPhotos(raw, base) {
+  const out = {};
+  for (const [key] of CATEGORIES) out[key] = safeUrl(typeof raw?.[key] === "string" ? raw[key] : null, base) || null;
+  return out;
+}
+
+// Foto utama satu kategori: pilihan admin, lalu foto diterima pertama, lalu null.
+export function mainPhoto(p, key) {
+  const chosen = p.terpilih?.[key];
+  if (chosen) return chosen;
+  const accepted = (p.areas?.[key] || []).find((f) => f.diterima);
+  return accepted ? accepted.url : null;
+}
+
 function photoItem(v, base) {
   const url = safeUrl(typeof v === "string" ? v : v?.url, base);
   if (!url) return null;
@@ -66,6 +81,7 @@ export function normalizePoints(raw, base) {
       lng,
       snapshot: safeUrl(p.snapshot_url, base),
       areas,
+      terpilih: mainPhotos(p.terpilih, base),
     });
   }
   return out;

@@ -1,7 +1,8 @@
 import {
   CATEGORIES, progressByMor, morNames, inMor, progressByCategory, normalizePoints, pageOf, completeness, searchPoints, sortPoints, pointLabel, findPoint,
-  spbuUrl, spbuFromSearch, findSpbu, driveFullUrl,
+  spbuUrl, spbuFromSearch, findSpbu, driveFullUrl, mainPhoto,
 } from "./core.js";
+import { buildKm306Html } from "./km306.js";
 import { openUpload, closeUpload, isUploadOpen } from "./upload.js";
 import { openLogin, closeLogin, isLoginOpen, bindLoginForm } from "./login.js";
 
@@ -420,18 +421,28 @@ function openCatModal(key) {
   const p = state.point;
   const label = CATEGORIES.find(([k]) => k === key)[1];
   const urls = p.areas[key].map((f) => f.url);
+  const main = mainPhoto(p, key);
   $("catmodal-sub").textContent = [p.modular, p.titik].filter(Boolean).join(" · ");
   $("catmodal-title").textContent = `${label} (${urls.length} foto)`;
   const grid = $("catmodal-grid");
-  if (!urls.length) {
+  if (!urls.length && !main) {
     grid.replaceChildren(el("p", { className: "catmodal-empty", textContent: "Kategori ini belum ada dokumentasi." }));
   } else {
-    grid.replaceChildren(...urls.map((url, i) => {
+    const parts = [];
+    // Foto utama (pilihan admin) tampil besar di atas, lalu semua foto kategori ini.
+    if (main) {
+      const big = el("button", { type: "button", className: "catmodal-main", "aria-label": `Perbesar foto utama ${label}` },
+        photoImg(main, `Foto utama ${label}`), el("span", { className: "catmodal-tag", textContent: "Foto utama" }));
+      big.addEventListener("click", () => openLbList([main, ...urls.filter((u) => u !== main)], 0));
+      parts.push(big);
+    }
+    urls.forEach((url, i) => {
       const btn = el("button", { type: "button", className: "catmodal-item", "aria-label": `Perbesar foto ${label} ${i + 1}` },
         photoImg(url, `${label} ${i + 1}`));
       btn.addEventListener("click", () => openLbList(urls, i));
-      return btn;
-    }));
+      parts.push(btn);
+    });
+    grid.replaceChildren(...parts);
   }
   $("catmodal").hidden = false;
   document.body.classList.add("modal-open");
@@ -442,6 +453,79 @@ function closeCatModal() {
   $("catmodal").hidden = true;
   document.body.classList.remove("modal-open");
 }
+
+// ---------- Export PDF KM 306 B ----------
+// Pilihan SPBU disimpan sebagai indeks ke state.points. ALL mengekspor semua SPBU, tidak tergantung pilihan.
+state.pdfPick = new Set();
+
+function pdfVisible() {
+  const mor = $("pdf-mor").value;
+  return state.points.map((p, i) => ({ p, i })).filter(({ p }) => inMor(p, mor));
+}
+
+function setPdfMsg(text) { $("pdf-msg").textContent = text || ""; }
+
+function renderPdfList() {
+  const all = $("pdf-all").checked;
+  const rows = pdfVisible();
+  $("pdf-list").replaceChildren(...rows.map(({ p, i }) => {
+    const cb = el("input", { type: "checkbox", checked: state.pdfPick.has(i) || all, disabled: all });
+    cb.addEventListener("change", () => {
+      if (cb.checked) state.pdfPick.add(i); else state.pdfPick.delete(i);
+      renderPdfList();
+    });
+    return el("li", {}, el("label", { className: "pdf-row" }, cb,
+      el("span", { textContent: `${p.titik || "(tanpa nama)"} · ${p.modular || "-"}${p.mor ? " · " + p.mor : ""}` })));
+  }));
+  const n = all ? state.points.length : state.pdfPick.size;
+  $("pdf-count").textContent = `${n} SPBU akan diekspor${all ? " (ALL)" : ""}`;
+}
+
+function openPdf() {
+  const sel = $("pdf-mor");
+  if (!sel.options.length) {
+    sel.append(el("option", { value: "", textContent: "Semua MOR" }));
+    for (const m of morNames(state.points)) sel.append(el("option", { value: m, textContent: m }));
+    sel.addEventListener("change", renderPdfList);
+  }
+  setPdfMsg("");
+  renderPdfList();
+  $("pdfmodal").hidden = false;
+  document.body.classList.add("modal-open");
+  $("pdf-close").focus();
+}
+
+function closePdf() {
+  $("pdfmodal").hidden = true;
+  document.body.classList.remove("modal-open");
+}
+
+// Buka halaman KM 306 B di jendela baru lalu cetak (simpan sebagai PDF dari dialog cetak browser).
+function exportPdf() {
+  const all = $("pdf-all").checked;
+  const picks = all ? state.points : state.points.filter((_, i) => state.pdfPick.has(i));
+  if (!picks.length) return setPdfMsg("Pilih minimal satu SPBU, atau centang ALL.");
+  const w = window.open("", "_blank");
+  if (!w) return setPdfMsg("Pop-up diblokir. Izinkan pop-up untuk situs ini, lalu coba lagi.");
+  const printedAt = new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" });
+  w.document.open();
+  w.document.write(buildKm306Html(picks, { printedAt, base: new URL("./", location.href).href }));
+  w.document.close();
+  // Cetak setelah semua gambar selesai dimuat (atau setelah batas waktu).
+  const imgs = [...w.document.images].filter((img) => !img.complete);
+  const waits = imgs.map((img) => new Promise((done) => { img.onload = done; img.onerror = done; }));
+  Promise.race([Promise.all(waits), new Promise((done) => setTimeout(done, 8000))]).then(() => w.print());
+}
+
+$("pdf-open").addEventListener("click", openPdf);
+$("pdf-close").addEventListener("click", closePdf);
+$("pdfmodal").addEventListener("click", (e) => { if (e.target === $("pdfmodal")) closePdf(); });
+$("pdf-all").addEventListener("change", renderPdfList);
+$("pdf-go").addEventListener("click", exportPdf);
+$("pdf-pick-visible").addEventListener("click", () => {
+  pdfVisible().forEach(({ i }) => state.pdfPick.add(i));
+  renderPdfList();
+});
 
 // ---------- Lightbox ----------
 function openLb(i) {
@@ -546,7 +630,7 @@ document.addEventListener("keydown", (e) => {
   } else if (isUploadOpen()) {
     if (e.key === "Escape") closeUpload();
   } else if (!$("catmodal").hidden) {
-    if (e.key === "Escape") closeCatModal();
+    if (e.key === "Escape") { closeCatModal(); closePdf(); }
   } else if (!$("panel").hidden && e.key === "Escape" && !SPBU_REF) {
     closePanel();
   }

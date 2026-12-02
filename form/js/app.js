@@ -1,6 +1,6 @@
 // Form publik upload foto Satgas. Tanpa build, tanpa login.
 // Kontrak API: GET /api/locations, POST /api/spbu, POST /api/submit, GET /api/mine
-import { MAX_PHOTOS, countPhotos, enqueueFiles, payloadPhotos, slotRoom } from './photos.js';
+import { MAX_PHOTOS, chunkPayloads, countPhotos, enqueueFiles, slotRoom } from './photos.js';
 
 const SLOTS = [
   { key: 'pra_ops', title: 'Pra Ops (Terra, Commisioning)', items: '' },
@@ -11,7 +11,7 @@ const SLOTS = [
   { key: 'equipment', title: 'Equipment Pendukung', items: '' },
 ];
 const FW = 800, FH = 600; // ukuran kotak crop (rasio 4:3), dalam piksel canvas pratinjau
-const OUT_W = 1600, OUT_H = 1200; // hasil akhir, sisi panjang ~1600px
+const OUT_W = 1280, OUT_H = 960; // hasil akhir 4:3, sisi panjang 1280px (ringan untuk dikirim dari HP)
 
 const $ = (id) => document.getElementById(id);
 // photos: kategori -> daftar data URL JPEG (maks MAX_PHOTOS). queue: foto yang menunggu crop, {slot, file}.
@@ -273,7 +273,7 @@ function finishCrop() {
   ctx.filter = 'none';
   sharpen(ctx, OUT_W, OUT_H);
   const list = state.photos[c.slot] || (state.photos[c.slot] = []);
-  if (list.length < MAX_PHOTOS) list.push(out.toDataURL('image/jpeg', 0.85));
+  if (list.length < MAX_PHOTOS) list.push(out.toDataURL('image/jpeg', 0.8));
   state.crop = null;
   $('cropper').hidden = true;
   renderCards();
@@ -356,19 +356,22 @@ $('confirm-no').addEventListener('click', () => { $('confirm').hidden = true; })
 $('confirm-yes').addEventListener('click', async () => {
   const btn = $('confirm-yes');
   const loc = findLocation();
-  // Per kategori: daftar base64 JPEG (tanpa awalan data:), satu atau beberapa foto.
-  const photos = payloadPhotos(state.photos, SLOTS.map((s) => s.key));
+  // Dipecah jadi permintaan berisi maksimal 3 foto, dikirim berurutan.
+  const parts = chunkPayloads(state.photos, SLOTS.map((s) => s.key));
   btn.disabled = true;
   try {
-    const res = await fetch('/api/submit', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ modular: loc.modular, titik: loc.titik, uploader: state.uploader, photos }),
-    });
-    if (!res.ok) {
-      // Tampilkan pesan asli dari server (mis. batas ukuran atau respons Apps Script), bukan hanya kode status.
-      const body = await res.json().catch(() => ({}));
-      throw new Error(body.error || ('HTTP ' + res.status));
+    for (let i = 0; i < parts.length; i++) {
+      $('confirm-text').textContent = `Mengirim ${i + 1} dari ${parts.length} permintaan...`;
+      const res = await fetch('/api/submit', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ modular: loc.modular, titik: loc.titik, uploader: state.uploader, photos: parts[i] }),
+      });
+      if (!res.ok) {
+        // Tampilkan pesan asli dari server (mis. batas ukuran atau respons Apps Script), bukan hanya kode status.
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || ('HTTP ' + res.status));
+      }
     }
     $('confirm').hidden = true;
     $('done').hidden = false;
