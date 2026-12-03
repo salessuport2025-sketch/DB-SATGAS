@@ -378,8 +378,9 @@ function photoImg(url, alt) {
   return img;
 }
 
-function openLbList(urls, i) {
+function openLbList(urls, i, labels) {
   state.list = urls;
+  state.labels = labels;
   openLb(i);
 }
 
@@ -460,7 +461,7 @@ function renderPanel() {
       role: "listitem",
       "aria-label": `${f.label}, foto ${i + 1}. Perbesar`,
     }, photoImg(f.url, `${f.label} ${i + 1}`), el("span", { className: "strip-cap", textContent: f.label }));
-    btn.addEventListener("click", () => openLbList(urls, i));
+    btn.addEventListener("click", () => openLbList(urls, i, all.map((x) => x.label)));
     strip.append(btn);
   });
 }
@@ -482,13 +483,13 @@ function openCatModal(key) {
     if (main) {
       const big = el("button", { type: "button", className: "catmodal-main", "aria-label": `Perbesar foto utama ${label}` },
         photoImg(main, `Foto utama ${label}`), el("span", { className: "catmodal-tag", textContent: "Foto utama" }));
-      big.addEventListener("click", () => openLbList([main, ...urls.filter((u) => u !== main)], 0));
+      big.addEventListener("click", () => { const list = [main, ...urls.filter((u) => u !== main)]; openLbList(list, 0, list.map(() => label)); });
       parts.push(big);
     }
     urls.forEach((url, i) => {
       const btn = el("button", { type: "button", className: "catmodal-item", "aria-label": `Perbesar foto ${label} ${i + 1}` },
         photoImg(url, `${label} ${i + 1}`));
-      btn.addEventListener("click", () => openLbList(urls, i));
+      btn.addEventListener("click", () => openLbList(urls, i, urls.map(() => label)));
       parts.push(btn);
     });
     grid.replaceChildren(...parts);
@@ -593,6 +594,7 @@ function showLb() {
   const n = state.list.length;
   state.lb = (state.lb + n) % n;
   $("lb-img").src = state.list[state.lb];
+  $("lb-cap").textContent = state.labels[state.lb];
   $("lb-prev").hidden = n < 2;
   $("lb-next").hidden = n < 2;
 }
