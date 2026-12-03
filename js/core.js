@@ -221,3 +221,8 @@ export function driveFullUrl(url) {
   const m = /drive\.google\.com\/thumbnail\?id=([\w-]+)/.exec(String(url || ""));
   return m ? `https://drive.google.com/uc?export=view&id=${m[1]}` : "";
 }
+
+// Peta boleh diambil fokus kecuali pengguna sedang mengetik, supaya kursor di kolom isian tidak direbut.
+export function canTakeMapFocus(el) {
+  return !(/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
+}
