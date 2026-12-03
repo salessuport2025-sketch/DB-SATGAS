@@ -508,9 +508,12 @@ function closeCatModal() {
 // Pilihan SPBU disimpan sebagai indeks ke state.points. ALL mengekspor semua SPBU, tidak tergantung pilihan.
 state.pdfPick = new Set();
 
+// Lengkap = semua 6 kategori punya foto (level "full"). Belum lengkap = selebihnya.
 function pdfVisible() {
   const mor = $("pdf-mor").value;
-  return state.points.map((p, i) => ({ p, i })).filter(({ p }) => inMor(p, mor));
+  const st = $("pdf-status").value;
+  return state.points.map((p, i) => ({ p, i })).filter(({ p }) => inMor(p, mor)
+    && (!st || (st === "lengkap") === (completeness(p).level === "full")));
 }
 
 function setPdfMsg(text) { $("pdf-msg").textContent = text || ""; }
@@ -576,6 +579,7 @@ $("pdf-open").addEventListener("click", openPdf);
 $("pdf-close").addEventListener("click", closePdf);
 $("pdfmodal").addEventListener("click", (e) => { if (e.target === $("pdfmodal")) closePdf(); });
 $("pdf-all").addEventListener("change", renderPdfList);
+$("pdf-status").addEventListener("change", renderPdfList);
 $("pdf-go").addEventListener("click", exportPdf);
 $("pdf-pick-visible").addEventListener("click", () => {
   pdfVisible().forEach(({ i }) => state.pdfPick.add(i));
