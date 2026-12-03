@@ -86,6 +86,7 @@
         </label>
         <p id="mor-total" class="muted"></p>
         <button id="pdf-open" class="ghost" type="button">Export PDF</button>
+        <button id="ppt-open" class="ghost" type="button">Export PPT</button>
       </div>
     </div>
     <ul id="cat-progress" class="cat-progress" aria-label="Progress per kategori"></ul>
@@ -163,7 +164,7 @@
     <header class="catmodal-head">
       <div>
         <p class="catmodal-sub">Template KM 306 B</p>
-        <h2 id="pdf-title" class="catmodal-title">Export PDF</h2>
+        <h2 id="pdf-title" class="catmodal-title">Export PDF / PPT</h2>
       </div>
       <button id="pdf-close" class="catmodal-x" type="button" aria-label="Tutup export">×</button>
     </header>
@@ -186,6 +187,7 @@
     <p id="pdf-msg" class="error" role="alert"></p>
     <div class="pdf-foot">
       <button id="pdf-go" type="button">Buat PDF</button>
+      <button id="ppt-go" type="button">Buat PPT</button>
     </div>
   </div>
 </div>
@@ -244,6 +246,7 @@
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

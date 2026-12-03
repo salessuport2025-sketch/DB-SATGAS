@@ -3,6 +3,7 @@ import {
   spbuUrl, spbuFromSearch, findSpbu, driveFullUrl, mainPhoto,
 } from "./core.js";
 import { buildKm306Html } from "./km306.js";
+import { buildKm306Pptx } from "./km306-ppt.js";
 import { openUpload, closeUpload, isUploadOpen } from "./upload.js";
 import { openLogin, closeLogin, isLoginOpen, bindLoginForm } from "./login.js";
 
@@ -553,6 +554,35 @@ function closePdf() {
   document.body.classList.remove("modal-open");
 }
 
+// Judul dokumen dan nama file: nama SPBU kalau satu, ringkasan kalau banyak.
+function exportTitle(picks, all) {
+  const names = picks.map((p) => p.titik || "(tanpa nama)");
+  const label = all ? `Semua SPBU (${picks.length})`
+    : names.length === 1 ? names[0]
+    : `${names[0]} dan ${names.length - 1} SPBU lainnya`;
+  return `${label}`.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
+// Export PPTX yang bisa diedit (foto tiap gambar, teks tiap kotak). Foto diunduh dulu, jadi agak lama.
+async function exportPpt() {
+  const all = $("pdf-all").checked;
+  const picks = all ? state.points : state.points.filter((_, i) => state.pdfPick.has(i));
+  if (!picks.length) return setPdfMsg("Pilih minimal satu SPBU, atau centang ALL.");
+  if (!window.PptxGenJS) return setPdfMsg("Pustaka PPT belum termuat. Muat ulang halaman, lalu coba lagi.");
+  const title = exportTitle(picks, all);
+  $("ppt-go").disabled = true;
+  setPdfMsg("Membuat PPT, mohon tunggu…");
+  try {
+    const pptx = await buildKm306Pptx(picks, { PptxGenJS: window.PptxGenJS, title });
+    await pptx.writeFile({ fileName: `${title}.pptx` });
+    setPdfMsg("");
+  } catch (err) {
+    setPdfMsg(`Gagal membuat PPT: ${err.message}`);
+  } finally {
+    $("ppt-go").disabled = false;
+  }
+}
+
 // Buka halaman KM 306 B di jendela baru lalu cetak (simpan sebagai PDF dari dialog cetak browser).
 function exportPdf() {
   const all = $("pdf-all").checked;
@@ -561,12 +591,7 @@ function exportPdf() {
   const w = window.open("", "_blank");
   if (!w) return setPdfMsg("Pop-up diblokir. Izinkan pop-up untuk situs ini, lalu coba lagi.");
   w.document.open();
-  // Nama file PDF diambil dari judul dokumen: nama SPBU kalau satu, ringkasan kalau banyak.
-  const names = picks.map((p) => p.titik || "(tanpa nama)");
-  const label = all ? `Semua SPBU (${picks.length})`
-    : names.length === 1 ? names[0]
-    : `${names[0]} dan ${names.length - 1} SPBU lainnya`;
-  const title = `${label}`.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
+  const title = exportTitle(picks, all);
   w.document.write(buildKm306Html(picks, { title }));
   w.document.close();
   // Cetak setelah semua gambar selesai dimuat (atau setelah batas waktu).
@@ -576,11 +601,13 @@ function exportPdf() {
 }
 
 $("pdf-open").addEventListener("click", openPdf);
+$("ppt-open").addEventListener("click", openPdf);
 $("pdf-close").addEventListener("click", closePdf);
 $("pdfmodal").addEventListener("click", (e) => { if (e.target === $("pdfmodal")) closePdf(); });
 $("pdf-all").addEventListener("change", renderPdfList);
 $("pdf-status").addEventListener("change", renderPdfList);
 $("pdf-go").addEventListener("click", exportPdf);
+$("ppt-go").addEventListener("click", exportPpt);
 $("pdf-pick-visible").addEventListener("click", () => {
   pdfVisible().forEach(({ i }) => state.pdfPick.add(i));
   renderPdfList();
