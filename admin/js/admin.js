@@ -195,8 +195,14 @@
     };
   }
 
+  // Kotak Pilih Semua: penuh kalau semua kategori dicentang, sebagian (indeterminate) kalau hanya sebagian.
+  function catAllState(on, total) {
+    return { checked: total > 0 && on === total, indeterminate: on > 0 && on < total };
+  }
+
   var core = {
     CATEGORIES: CATEGORIES,
+    catAllState: catAllState,
     PAGE_SIZES: PAGE_SIZES,
     normalize: normalize,
     groupRows: groupRows,
@@ -220,7 +226,7 @@
   function initUi(c) {
     var $ = function (id) { return document.getElementById(id); };
     var client = c.createClient();
-    var state = { items: [], locs: [], busy: {}, q: '', page: 1, size: 25, openKey: null, pick: {}, cat: c.CATEGORIES[0] };
+    var state = { items: [], locs: [], busy: {}, q: '', page: 1, size: 25, openKey: null, pick: {}, cats: [c.CATEGORIES[0]] };
     var itemLink = c.itemLink;
     var byUpload = c.byUpload;
 
@@ -402,25 +408,44 @@
       $('detailTitle').textContent = row.titik;
       $('detailSub').textContent = row.modular;
       renderTabs(row);
-      var list = $('photoList');
-      list.textContent = '';
-      // Satu kategori per tampilan. Judul kategori di atas daftar menandai batas foto kategori ini.
-      var photos = row.items.filter(function (x) { return x.kategori === state.cat; }).sort(byUpload);
-      list.appendChild(el('h2', { class: 'cat-title', text: state.cat + ' · ' + photos.length + ' foto' }));
-      if (!photos.length) list.appendChild(el('p', { class: 'muted', text: 'Belum ada foto untuk kategori ini.' }));
-      photos.forEach(function (it) { list.appendChild(card(it)); });
+      renderPhotos(row);
       $('pickCount').textContent = pickCountText(row);
     }
 
-    // Dropdown kategori. Angka di tiap pilihan = jumlah foto di kategori itu.
+    // Foto dari kategori yang dicentang, urut sesuai daftar kategori. Judul kategori menandai batas tiap kategori.
+    function renderPhotos(row) {
+      var list = $('photoList');
+      list.textContent = '';
+      c.CATEGORIES.filter(function (cat) { return state.cats.indexOf(cat) >= 0; }).forEach(function (cat) {
+        var photos = row.items.filter(function (x) { return x.kategori === cat; }).sort(byUpload);
+        list.appendChild(el('h2', { class: 'cat-title', text: cat + ' · ' + photos.length + ' foto' }));
+        if (!photos.length) list.appendChild(el('p', { class: 'muted', text: 'Belum ada foto untuk kategori ini.' }));
+        photos.forEach(function (it) { list.appendChild(card(it)); });
+      });
+      if (!state.cats.length) list.appendChild(el('p', { class: 'muted', text: 'Pilih minimal satu kategori.' }));
+    }
+
+    // Dropdown kategori dengan kotak centang. Angka di tiap kategori = jumlah foto di kategori itu.
     function renderTabs(row) {
-      var sel = $('catTabs');
-      sel.textContent = '';
+      var box = $('catTabs');
+      box.textContent = '';
       c.CATEGORIES.forEach(function (cat) {
         var n = row.items.filter(function (x) { return x.kategori === cat; }).length;
-        sel.appendChild(el('option', { value: cat, text: cat + ' (' + n + ')' }));
+        var cb = el('input', { type: 'checkbox', class: 'cat-cb', value: cat });
+        cb.checked = state.cats.indexOf(cat) >= 0;
+        box.appendChild(el('label', {}, [cb, ' ' + cat + ' (' + n + ')']));
       });
-      sel.value = state.cat;
+      syncTabs();
+    }
+
+    // Isi ringkasan dropdown dan kotak Pilih Semua (penuh, sebagian, atau kosong) dari kotak yang tercentang.
+    function syncTabs() {
+      var boxes = Array.prototype.slice.call($('catTabs').querySelectorAll('.cat-cb'));
+      var on = boxes.filter(function (b) { return b.checked; }).length;
+      var st = c.catAllState(on, boxes.length);
+      $('catAll').checked = st.checked;
+      $('catAll').indeterminate = st.indeterminate;
+      $('catSummary').textContent = st.checked ? 'Semua kategori' : on ? on + ' dari ' + boxes.length + ' kategori dipilih' : 'Pilih kategori';
     }
 
     function refresh() {
@@ -431,7 +456,8 @@
     // Detail SPBU tampil sebagai halaman penuh (bukan popup), menggantikan daftar.
     function openDetail(key) {
       state.openKey = key;
-      state.cat = c.CATEGORIES[0];
+      state.cats = [c.CATEGORIES[0]];
+      $('catDrop').open = false;
       var r0 = findRow(key);
       if (r0) pickMap(r0);
       setGalleryMsg('');
@@ -514,7 +540,14 @@
     $('next').addEventListener('click', function () { state.page += 1; renderTable(); });
     $('detailBack').addEventListener('click', closeDetail);
     $('detailSave').addEventListener('click', saveSelection);
-    $('catTabs').addEventListener('change', function (e) { state.cat = e.target.value; renderDetail(); });
+    $('catDrop').addEventListener('change', function (e) {
+      var boxes = Array.prototype.slice.call($('catTabs').querySelectorAll('.cat-cb'));
+      if (e.target.id === 'catAll') boxes.forEach(function (b) { b.checked = e.target.checked; });
+      state.cats = boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.value; });
+      syncTabs();
+      var row = findRow(state.openKey);
+      if (row) renderPhotos(row);
+    });
     $('lbClose').addEventListener('click', function () { $('lightbox').close(); });
 
     load().catch(function (err) {

@@ -204,5 +204,9 @@ td.ok { color: var(--ok); font-weight: 600; }
 .detail { padding-bottom: 96px; }
 /* Header detail sticky: tombol kembali, judul, tab kategori, dan label kolom tetap terlihat saat scroll */
 .detail-head { position: sticky; top: 0; z-index: 5; background: var(--bg); margin: 0 -16px; padding: 12px 16px 0; border-bottom: 1px solid var(--line); }
-.cat-select { width: 100%; margin: 10px 0 0; padding: 8px 10px; font-size: 15px; }
+.cat-drop { position: relative; margin: 10px 0 0; }
+.cat-select { display: block; padding: 8px 10px; font-size: 15px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); cursor: pointer; }
+.cat-panel { position: absolute; left: 0; right: 0; top: 100%; z-index: 7; margin-top: 4px; padding: 6px 12px; max-height: 60vh; overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 16px rgba(0,0,0,.2); }
+.cat-panel label { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; font-size: 15px; cursor: pointer; }
+.cat-all { font-weight: 600; border-bottom: 1px solid var(--line); }
 .cat-title { font-size: 16px; margin: 0 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--accent); }

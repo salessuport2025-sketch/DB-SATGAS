@@ -56,7 +56,13 @@
       </div>
       <h1 id="detailTitle"></h1>
       <p id="detailSub" class="muted"></p>
-      <select id="catTabs" class="cat-select" aria-label="Pilih kategori foto"></select>
+      <details id="catDrop" class="cat-drop">
+        <summary id="catSummary" class="cat-select"></summary>
+        <div class="cat-panel">
+          <label class="cat-all"><input type="checkbox" id="catAll"> Pilih Semua</label>
+          <div id="catTabs"></div>
+        </div>
+      </details>
       <div class="photo-head" aria-hidden="true"><span>Foto</span><span>Pilih / Hapus</span></div>
       <p id="galleryMsg" class="error" role="alert"></p>
     </div>
