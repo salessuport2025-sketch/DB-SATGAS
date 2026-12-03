@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { morNames, inMor, progressByCategory, progressByMor, normalizePoints, safeUrl, pageOf, completeness, hasPhotosIn, sortPoints, searchPoints, spbuUrl, spbuFromSearch, findSpbu, pointLabel, findPoint, CATEGORIES, driveFullUrl } from "../js/core.js";
+import { morNames, inMor, progressByCategory, progressByMor, normalizePoints, safeUrl, pageOf, completeness, hasPhotosIn, sortPoints, searchPoints, spbuUrl, spbuFromSearch, findSpbu, pointLabel, findPoint, CATEGORIES, driveFullUrl, canTakeMapFocus } from "../js/core.js";
 
 test("safeUrl hanya menerima http dan https", () => {
   assert.equal(safeUrl("https://a.id/x.jpg"), "https://a.id/x.jpg");
@@ -155,4 +155,12 @@ test("morNames, inMor, progressByCategory: filter per MOR dan progress per kateg
   assert.equal(inMor(b, "MOR I"), false);
   const cat = progressByCategory([a, b]).find((r) => r.key === "modular");
   assert.deepEqual([cat.filled, cat.target, cat.photos, cat.pct], [2, 2, 3, 100]);
+});
+
+test("canTakeMapFocus: peta tidak merebut fokus dari kolom isian", () => {
+  assert.equal(canTakeMapFocus({ tagName: "BODY" }), true);
+  assert.equal(canTakeMapFocus({ tagName: "BUTTON" }), true);
+  assert.equal(canTakeMapFocus({ tagName: "INPUT" }), false);
+  assert.equal(canTakeMapFocus({ tagName: "TEXTAREA" }), false);
+  assert.equal(canTakeMapFocus({ tagName: "DIV", isContentEditable: true }), false);
 });
