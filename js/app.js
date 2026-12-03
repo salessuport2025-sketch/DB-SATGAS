@@ -430,7 +430,7 @@ function renderCatTable() {
   const p = state.point;
   $("cat-rows").replaceChildren(...CATEGORIES.map(([key, label]) => {
     const n = count(p, key);
-    const btn = el("button", { type: "button", className: "cat-btn", textContent: label });
+    const btn = el("button", { type: "button", className: "cat-btn", textContent: label.split(" (")[0] });
     const tr = el("tr", {},
       el("td", {}, btn),
       el("td", { className: "num" }, n
@@ -448,7 +448,7 @@ function renderPanel() {
   $("panel-info").replaceChildren(infoLines(p));
   renderCatTable();
 
-  const all = CATEGORIES.flatMap(([key, label]) => p.areas[key].map((f) => ({ url: f.url, label })));
+  const all = CATEGORIES.flatMap(([key, label]) => p.areas[key].map((f) => ({ url: f.url, label: label.split(" (")[0] })));
   const urls = all.map((f) => f.url);
   $("count").textContent = `${all.length} foto`;
   const strip = $("strip");
@@ -469,7 +469,7 @@ function renderPanel() {
 // Pop-up biru di tengah: semua foto satu kategori.
 function openCatModal(key) {
   const p = state.point;
-  const label = CATEGORIES.find(([k]) => k === key)[1];
+  const label = CATEGORIES.find(([k]) => k === key)[1].split(" (")[0];
   const urls = p.areas[key].map((f) => f.url);
   const main = mainPhoto(p, key);
   $("catmodal-sub").textContent = [p.modular, p.titik].filter(Boolean).join(" · ");
