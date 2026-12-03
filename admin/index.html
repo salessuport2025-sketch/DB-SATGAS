@@ -50,14 +50,16 @@
   </main>
 
   <section id="detail" class="detail" hidden aria-labelledby="detailTitle">
-    <div class="detail-top">
-      <button id="detailBack" type="button" class="back" aria-label="Kembali ke daftar">&larr; <span>data</span></button>
-      <select id="detailCat" aria-label="Filter kategori foto"></select>
+    <div class="detail-head">
+      <div class="detail-top">
+        <button id="detailBack" type="button" class="back" aria-label="Kembali ke daftar">&larr; <span>data</span></button>
+      </div>
+      <h1 id="detailTitle"></h1>
+      <p id="detailSub" class="muted"></p>
+      <div id="catTabs" class="tabs cat-tabs" role="tablist" aria-label="Kategori foto"></div>
+      <div class="photo-head" aria-hidden="true"><span>Foto</span><span>Pilih / Hapus</span></div>
+      <p id="galleryMsg" class="error" role="alert"></p>
     </div>
-    <h1 id="detailTitle"></h1>
-    <p id="detailSub" class="muted"></p>
-    <p id="galleryMsg" class="error" role="alert"></p>
-    <div class="photo-head" aria-hidden="true"><span>Foto</span><span>Pilih / Hapus</span></div>
     <div id="photoList" class="photo-list"></div>
     <div class="detail-foot">
       <span id="pickCount" class="muted" aria-live="polite"></span>

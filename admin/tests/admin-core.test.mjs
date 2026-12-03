@@ -66,6 +66,26 @@ test('normalize menerima array atau { items } dan mengubah kunci kategori ke lab
   assert.equal(rows[0].diterima['Tempat Istirahat (Tenda/Kontainer/Kontrakan)'], 1);
 });
 
+test('mainOf: pilihan admin yang belum Diterima tetap utama, Diterima mengalahkannya, yang ditolak tidak pernah utama', () => {
+  const f = (id, created, status = '') => ({ id, kategori: 'Modular', link: 'L' + id, created_at: created, status });
+  const items = [f('2', '2026-11-02'), f('1', '2026-11-01')];
+  assert.equal(core.mainOf(items, 'Modular', '').id, '1', 'tanpa pilihan: foto pertama yang diunggah');
+  assert.equal(core.mainOf(items, 'Modular', 'L2').id, '2', 'pilihan admin dipakai');
+  assert.equal(core.mainOf([f('1', '2026-11-01', 'diterima'), f('2', '2026-11-02')], 'Modular', 'L2').id, '1', 'Diterima menang');
+  assert.equal(core.mainOf([f('1', '2026-11-01', 'ditolak')], 'Modular', 'L1'), null, 'ditolak tidak jadi utama');
+  assert.equal(core.mainOf([f('1', '2026-11-01')], 'Tenda Kemasan', 'L1'), null, 'kategori lain tidak dihitung');
+});
+
+test('defaultDiterima: foto pertama tiap kategori yang belum punya Diterima', () => {
+  const items = [
+    { id: 'a', kategori: 'Modular', link: 'La', created_at: '2026-11-02', status: '' },
+    { id: 'b', kategori: 'Modular', link: 'Lb', created_at: '2026-11-01', status: '' },
+    { id: 'c', kategori: 'Tenda Kemasan', link: 'Lc', created_at: '2026-11-03', status: 'diterima' },
+    { id: 'd', kategori: 'Equipment Pendukung', link: 'Ld', created_at: '2026-11-04', status: 'ditolak' },
+  ];
+  assert.deepEqual(core.defaultDiterima(items).map((x) => x.id), ['b']);
+});
+
 test('allRows menambahkan SPBU tanpa submisi dengan angka nol', () => {
   const rows = core.allRows(items, [{ modular: 'Modular A', titik: '1' }, { modular: 'Modular Z', titik: '9' }]);
   assert.equal(rows.length, 3, 'dua SPBU lama, satu baru');

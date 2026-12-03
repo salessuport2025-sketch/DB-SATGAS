@@ -202,3 +202,8 @@ td.ok { color: var(--ok); font-weight: 600; }
   .photo-pick { grid-template-columns: 1fr 1fr; }
 }
 .detail { padding-bottom: 96px; }
+/* Header detail sticky: tombol kembali, judul, tab kategori, dan label kolom tetap terlihat saat scroll */
+.detail-head { position: sticky; top: 0; z-index: 5; background: var(--bg); margin: 0 -16px; padding: 12px 16px 0; border-bottom: 1px solid var(--line); }
+.cat-tabs { flex-wrap: nowrap; overflow-x: auto; margin: 10px 0 0; padding-bottom: 4px; }
+.cat-tabs .tab { flex: 0 0 auto; white-space: nowrap; padding: 6px 12px; border-radius: 8px; cursor: pointer; font: inherit; }
+.cat-title { font-size: 16px; margin: 0 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--accent); }
