@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { morNames, inMor, progressByCategory, progressByMor, normalizePoints, safeUrl, pageOf, completeness, hasPhotosIn, sortPoints, searchPoints, spbuUrl, spbuFromSearch, findSpbu, pointLabel, findPoint, CATEGORIES, driveFullUrl, canTakeMapFocus } from "../js/core.js";
+import { morNames, inMor, progressByCategory, progressByMor, normalizePoints, safeUrl, pageOf, completeness, hasPhotosIn, sortPoints, searchPoints, spbuUrl, spbuFromSearch, findSpbu, pointLabel, findPoint, CATEGORIES, driveFullUrl, canTakeMapFocus, mapKeyAction } from "../js/core.js";
 
 test("safeUrl hanya menerima http dan https", () => {
   assert.equal(safeUrl("https://a.id/x.jpg"), "https://a.id/x.jpg");
@@ -163,4 +163,15 @@ test("canTakeMapFocus: peta tidak merebut fokus dari kolom isian", () => {
   assert.equal(canTakeMapFocus({ tagName: "INPUT" }), false);
   assert.equal(canTakeMapFocus({ tagName: "TEXTAREA" }), false);
   assert.equal(canTakeMapFocus({ tagName: "DIV", isContentEditable: true }), false);
+});
+
+test("mapKeyAction: +/- dan keypad jadi zoom, panah jadi geser", () => {
+  assert.deepEqual(mapKeyAction("+", "Equal"), { zoom: 1 });
+  assert.deepEqual(mapKeyAction("=", "Equal"), { zoom: 1 });
+  assert.deepEqual(mapKeyAction("+", "NumpadAdd"), { zoom: 1 });
+  assert.deepEqual(mapKeyAction("Add", "NumpadAdd"), { zoom: 1 });
+  assert.deepEqual(mapKeyAction("-", "Minus"), { zoom: -1 });
+  assert.deepEqual(mapKeyAction("Subtract", "NumpadSubtract"), { zoom: -1 });
+  assert.deepEqual(mapKeyAction("ArrowLeft", "ArrowLeft"), { pan: [-1, 0] });
+  assert.deepEqual(mapKeyAction("a", "KeyA"), null);
 });

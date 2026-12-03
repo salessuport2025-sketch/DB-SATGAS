@@ -226,3 +226,11 @@ export function driveFullUrl(url) {
 export function canTakeMapFocus(el) {
   return !(/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
 }
+
+// Tombol peta: +/= dan keypad NumpadAdd untuk zoom masuk; -/_ dan NumpadSubtract untuk zoom keluar; panah untuk geser.
+export function mapKeyAction(key, code) {
+  if (["+", "=", "Add"].includes(key) || code === "NumpadAdd") return { zoom: 1 };
+  if (["-", "_", "Subtract"].includes(key) || code === "NumpadSubtract") return { zoom: -1 };
+  const pan = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[key];
+  return pan ? { pan } : null;
+}
