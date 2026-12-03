@@ -1,6 +1,6 @@
 import {
   CATEGORIES, progressByMor, morNames, inMor, progressByCategory, normalizePoints, pageOf, completeness, searchPoints, sortPoints, pointLabel, findPoint,
-  spbuUrl, spbuFromSearch, findSpbu, driveFullUrl, mainPhoto, canTakeMapFocus,
+  spbuUrl, spbuFromSearch, findSpbu, driveFullUrl, mainPhoto, canTakeMapFocus, mapKeyAction,
 } from "./core.js";
 import { buildKm306Html } from "./km306.js";
 import { buildKm306Pptx } from "./km306-ppt.js";
@@ -71,9 +71,18 @@ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19,
   attribution: "&copy; OpenStreetMap",
 }).addTo(map);
-// Keyboard zoom Leaflet hanya aktif saat peta punya fokus. Kursor di atas peta cukup, kecuali sedang mengetik.
-$("map").addEventListener("mouseenter", () => {
-  if (canTakeMapFocus(document.activeElement)) map.getContainer().focus({ preventScroll: true });
+// Tombol zoom/geser berlaku saat kursor di atas peta, tanpa perlu fokus di peta. Kalau peta sudah difokus, Leaflet yang menangani.
+let cursorOnMap = false;
+$("map").addEventListener("mouseenter", () => { cursorOnMap = true; });
+$("map").addEventListener("mouseleave", () => { cursorOnMap = false; });
+document.addEventListener("keydown", (e) => {
+  const act = mapKeyAction(e.key, e.code);
+  if (!act || !cursorOnMap || e.altKey || e.ctrlKey || e.metaKey) return;
+  const el = document.activeElement;
+  if (el === map.getContainer() || !canTakeMapFocus(el)) return;
+  e.preventDefault();
+  if (act.zoom) (act.zoom > 0 ? map.zoomIn() : map.zoomOut());
+  else map.panBy(act.pan.map((v) => v * 80));
 });
 
 const markers = L.layerGroup().addTo(map);
