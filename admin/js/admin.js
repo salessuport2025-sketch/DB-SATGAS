@@ -412,19 +412,15 @@
       $('pickCount').textContent = pickCountText(row);
     }
 
-    // Tab kategori: pindah kategori lewat tab. Angka di tab = jumlah foto di kategori itu.
+    // Dropdown kategori. Angka di tiap pilihan = jumlah foto di kategori itu.
     function renderTabs(row) {
-      var tabs = $('catTabs');
-      tabs.textContent = '';
+      var sel = $('catTabs');
+      sel.textContent = '';
       c.CATEGORIES.forEach(function (cat) {
-        var on = cat === state.cat;
         var n = row.items.filter(function (x) { return x.kategori === cat; }).length;
-        tabs.appendChild(el('button', {
-          type: 'button', role: 'tab', class: 'tab' + (on ? ' active' : ''), 'aria-selected': String(on),
-          text: cat + ' (' + n + ')',
-          on: { click: function () { state.cat = cat; renderDetail(); } }
-        }));
+        sel.appendChild(el('option', { value: cat, text: cat + ' (' + n + ')' }));
       });
+      sel.value = state.cat;
     }
 
     function refresh() {
@@ -518,6 +514,7 @@
     $('next').addEventListener('click', function () { state.page += 1; renderTable(); });
     $('detailBack').addEventListener('click', closeDetail);
     $('detailSave').addEventListener('click', saveSelection);
+    $('catTabs').addEventListener('change', function (e) { state.cat = e.target.value; renderDetail(); });
     $('lbClose').addEventListener('click', function () { $('lightbox').close(); });
 
     load().catch(function (err) {
