@@ -67,7 +67,7 @@ export async function buildKm306Pptx(points, { PptxGenJS, title = "Dokumentasi S
       const y = gy + Math.floor(i / 3) * (cellH + rowGap);
       const shot = { x, y, w: cellW, h: cellH - capH };
       const url = mainPhoto(p, key);
-      const img = url ? await loader(url) : null;
+      const img = url ? await loader(`/api/photo?u=${encodeURIComponent(url)}`) : null;
       if (img) slide.addImage({ ...fitBox(img.w, img.h, shot), data: img.data });
       else if (url) slide.addText("Foto gagal dimuat (buka link)", { ...shot, hyperlink: { url }, align: "center", valign: "middle", fontSize: 9, italic: true, color: "777777", fontFace: "Arial" });
       else slide.addText("Belum ada dokumentasi", { ...shot, align: "center", valign: "middle", fontSize: 9, italic: true, color: "777777", fontFace: "Arial" });
