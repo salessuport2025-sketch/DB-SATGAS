@@ -76,6 +76,13 @@ test('mainOf: pilihan admin yang belum Diterima tetap utama, Diterima mengalahka
   assert.equal(core.mainOf([f('1', '2026-11-01')], 'Tenda Kemasan', 'L1'), null, 'kategori lain tidak dihitung');
 });
 
+test('catAllState: Pilih Semua penuh, sebagian, atau kosong sesuai kategori yang dicentang', () => {
+  assert.deepEqual(core.catAllState(6, 6), { checked: true, indeterminate: false });
+  assert.deepEqual(core.catAllState(2, 6), { checked: false, indeterminate: true });
+  assert.deepEqual(core.catAllState(0, 6), { checked: false, indeterminate: false });
+  assert.deepEqual(core.catAllState(0, 0), { checked: false, indeterminate: false });
+});
+
 test('defaultDiterima: foto pertama tiap kategori yang belum punya Diterima', () => {
   const items = [
     { id: 'a', kategori: 'Modular', link: 'La', created_at: '2026-11-02', status: '' },
