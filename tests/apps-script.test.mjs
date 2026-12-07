@@ -330,11 +330,14 @@ test('submit_ menulis baris seperti respons Google Form dan membuat header kalau
     'Status Branding & Signed (Totem, Sign Jarak, Spanduk Roll Banner)', 'Status Equipment Pendukung',
     'Terpilih Pra Ops (Terra, Commisioning)', 'Terpilih Modular', 'Terpilih Tenda Kemasan', 'Terpilih Tempat Istirahat (Tenda/Kontainer/Kontrakan)',
     'Terpilih Branding & Signed (Totem, Sign Jarak, Spanduk Roll Banner)', 'Terpilih Equipment Pendukung',
+    'Tanggal Foto - Pra Ops (Terra, Commisioning)', 'Tanggal Foto - Modular', 'Tanggal Foto - Tenda Kemasan',
+    'Tanggal Foto - Tempat Istirahat (Tenda/Kontainer/Kontrakan)', 'Tanggal Foto - Branding & Signed (Totem, Sign Jarak, Spanduk Roll Banner)',
+    'Tanggal Foto - Equipment Pendukung',
   ]);
   assert.deepEqual(plain(sheet.data[1]), [
     '2026-12-01 10:00:00', 'Modular A', '', 'KM 1',
     'https://drive.google.com/open?id=F1', 'https://drive.google.com/open?id=F2', '', '', '', '',
-    'up-1', 'uuid-1', '', '', '', '', '', '', '', '', '', '', '', '',
+    'up-1', 'uuid-1', ...Array(18).fill(''),
   ]);
   const rows = plain(ctx.readResponses_());
   assert.equal(rows.length, 1);
@@ -357,6 +360,7 @@ test('sheet format lama dibaca lewat posisi dan tidak ditulis ulang', () => {
     links: { pra_ops: 'https://drive.google.com/open?id=PRA', modular: '', tenda: '', istirahat: '', branding: '', equipment: '' },
     status: { pra_ops: 'diterima', modular: '', tenda: '', istirahat: '', branding: '', equipment: '' },
     selected: { pra_ops: '', modular: '', tenda: '', istirahat: '', branding: '', equipment: '' },
+    dates: { pra_ops: '', modular: '', tenda: '', istirahat: '', branding: '', equipment: '' },
   }]);
   // Sheet lama tidak ditulis ulang: header dan baris tetap seperti semula.
   assert.deepEqual(plain(sheet.data[0]), legacyHeader);
@@ -383,9 +387,10 @@ test('header dibaca lewat nama, jadi urutan kolom dan kapitalisasi boleh beda', 
     links: { pra_ops: 'https://drive.google.com/open?id=P1', modular: 'https://drive.google.com/open?id=M2', tenda: '', istirahat: '', branding: '', equipment: '' },
     status: { pra_ops: 'diterima', modular: '', tenda: '', istirahat: '', branding: '', equipment: '' },
     selected: { pra_ops: '', modular: '', tenda: '', istirahat: '', branding: '', equipment: '' },
+    dates: { pra_ops: '', modular: '', tenda: '', istirahat: '', branding: '', equipment: '' },
   }]);
   assert.deepEqual(plain(sheet.data[0]).slice(0, header.length), header, 'header lama tidak diubah');
-  assert.equal(sheet.data[0].slice(header.length).length, 6, 'kolom Terpilih ditambahkan di kanan');
+  assert.equal(sheet.data[0].slice(header.length).length, 12, 'kolom Terpilih dan Tanggal Foto ditambahkan di kanan');
 
   // Tulis baris baru juga lewat nama: kolom yang tidak dikenal tetap kosong.
   const sheet2 = fakeSheet([header]);
@@ -398,7 +403,7 @@ test('header dibaca lewat nama, jadi urutan kolom dan kapitalisasi boleh beda', 
     }) },
   });
   ctx2.submit_({ modular: 'Modular B', titik: 'KM 2', uploader: 'up-2', photos: { pra_ops: 'AAAA', modular: 'BBBB' } });
-  const expected = Array(header.length + 6).fill('');
+  const expected = Array(header.length + 12).fill('');
   expected[at('Uploader')] = 'up-2'; expected[at('ID')] = 'uuid-2'; expected[at('Titik Satgas')] = 'KM 2';
   expected[at('Timestamp')] = '2026-12-02 09:00:00'; expected[at('Lokasi Modular Satgas')] = 'Modular B';
   expected[at('Foto 1 - Pra Ops')] = 'https://drive.google.com/open?id=F1'; expected[at('Foto 2 - Modular')] = 'https://drive.google.com/open?id=F2';
@@ -417,7 +422,7 @@ test('header yang belum lengkap: Gmaps disisipkan sesudah Lokasi Modular, sel ya
   assert.equal(rows[0].titik, 'KM 1');
   assert.equal(rows[0].links.pra_ops, '');
   assert.deepEqual(plain(sheet.data[0].slice(0, 4)), ['Timestamp', 'Lokasi Modular Satgas', 'Gmaps Titik Satgas', 'Titik Satgas']);
-  assert.equal(sheet.data[0].length, 24, 'Gmaps, 12 kolom foto dan status, dan 6 kolom Terpilih di kanan');
+  assert.equal(sheet.data[0].length, 30, 'Gmaps, 12 kolom foto dan status, 6 kolom Terpilih, dan 6 kolom Tanggal Foto di kanan');
   assert.deepEqual(plain(sheet.data[1].slice(0, 6)), ['2026-11-30 09:00:00', 'Modular A', 'https://maps.app.goo.gl/k1', 'KM 1', 'up-1', 'id-1'], 'data lama bergeser, tidak tertimpa');
 });
 
@@ -749,4 +754,22 @@ test('publicPoints_ menaruh foto utama (pilihan admin) per kategori, dan tidak m
   const out = plain(ctx.publicPoints_());
   assert.equal(out[0].terpilih.modular, 'https://drive.google.com/thumbnail?id=MC&sz=w1000', 'pilihan di baris lain tetap dipakai');
   assert.equal(out[0].terpilih.pra_ops, null, 'tanpa pilihan null');
+});
+
+test('submit_ menulis tanggal per foto sejajar dengan link, dan adminSubmissions_ membacanya', () => {
+  const sheet = fakeSheet([]);
+  let n = 0;
+  const ctx = loadSheetCtx(sheet, {
+    Utilities: { formatDate: () => '2026-12-01 10:00:00', getUuid: () => 'uuid-3', newBlob: () => ({}), base64Decode: () => [] },
+    DriveApp: { getFolderById: () => ({
+      getFoldersByName: () => ({ hasNext: () => false }),
+      createFolder: () => ({ createFile: () => ({ getUrl: () => `https://drive.google.com/open?id=G${++n}` }) }),
+    }) },
+  });
+  ctx.submit_({ modular: 'Modular A', titik: 'KM 1', uploader: 'up-1', photos: { modular: ['AA', 'BB'] }, dates: { modular: ['2026-12-07', '2026-12-01'] } });
+  const rows = plain(ctx.adminSubmissions_({ kategori: 'modular' }));
+  assert.deepEqual(rows.map((r) => [r.link, r.tanggal]), [
+    ['https://drive.google.com/open?id=G1', '2026-12-07'],
+    ['https://drive.google.com/open?id=G2', '2026-12-01'],
+  ]);
 });

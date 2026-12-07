@@ -23,7 +23,8 @@ var RESPONSE_HEADER = ['Timestamp', 'Lokasi Modular Satgas', 'Gmaps Titik Satgas
   .concat(CATEGORIES.map(function (c, i) { return 'Foto ' + (i + 1) + ' - ' + CATEGORY_LABELS[c]; }))
   .concat(['Uploader', 'ID'])
   .concat(CATEGORIES.map(function (c) { return 'Status ' + CATEGORY_LABELS[c]; }))
-  .concat(CATEGORIES.map(function (c) { return 'Terpilih ' + CATEGORY_LABELS[c]; })); // foto utama per kategori (diisi admin)
+  .concat(CATEGORIES.map(function (c) { return 'Terpilih ' + CATEGORY_LABELS[c]; })) // foto utama per kategori (diisi admin)
+  .concat(CATEGORIES.map(function (c) { return 'Tanggal Foto - ' + CATEGORY_LABELS[c]; })); // tanggal upload per foto, satu baris per foto
 var MAX_PHOTO_CHARS = 12 * 1024 * 1024;
 var TZ = 'Asia/Jakarta';
 
@@ -141,6 +142,12 @@ function submit_(p) {
     }).join('\n');
   });
 
+  // Tanggal per foto, satu baris per foto (urut sama dengan link). Kosong kalau kiriman tidak membawa tanggal.
+  var dates = CATEGORIES.map(function (c) {
+    var t = [].concat((p.dates || {})[c] || []);
+    return fotos[c] && t.length ? "'" + fotos[c].map(function (x, i) { return str_(t[i]); }).join('\n') : '';
+  });
+
   var id = Utilities.getUuid();
   var gmaps = mapsIndex_(readLocations_())[locKey_(modular, titik)] || ''; // kolom Gmaps: hanya dibaca dari WS
   var sh = responseSheet_();
@@ -148,7 +155,7 @@ function submit_(p) {
   // Apostrof di depan supaya Sheets menyimpan teks, bukan Date. Kolom diisi lewat nama header.
   var row = rowFor_(layoutOf_(sh), width, {
     timestamp: "'" + Utilities.formatDate(now, TZ, 'yyyy-MM-dd HH:mm:ss'), modular: modular, titik: titik, gmaps: gmaps,
-    uploader: uploader, id: id, links: links });
+    uploader: uploader, id: id, links: links, dates: dates });
   sh.getRange(sh.getLastRow() + 1, 1, 1, width).setValues([row]);
   return { id: id };
 }
@@ -268,9 +275,9 @@ function adminSubmissions_(p) {
   readResponses_().forEach(function (o) {
     if (modular && o.modular !== modular) return;
     cats.forEach(function (c) {
-      linksOf_(o.links[c]).forEach(function (link) {
+      linksOf_(o.links[c]).forEach(function (link, i) {
         out.push({ id: o.id, created_at: isoTime_(o.timestamp), modular: o.modular, titik: o.titik, uploader: o.uploader,
-          kategori: c, foto_url: thumb_(link, 'w1000') || link, link: link, status: o.status[c],
+          kategori: c, foto_url: thumb_(link, 'w1000') || link, link: link, status: o.status[c], tanggal: str_(o.dates[c].split(/\r?\n/)[i]),
           terpilih: !!o.selected[c] && o.selected[c] === link });
       });
     });
@@ -375,7 +382,7 @@ function normHead_(v) {
 
 function legacyLayout_() {
   return { named: false, id: 0, timestamp: 1, modular: 2, gmaps: -1, titik: 3, uploader: 4,
-    photo: [5, 6, 7, 8, 9, 10], status: [11, 12, 13, 14, 15, 16], selected: [-1, -1, -1, -1, -1, -1], missing: [] };
+    photo: [5, 6, 7, 8, 9, 10], status: [11, 12, 13, 14, 15, 16], selected: [-1, -1, -1, -1, -1, -1], date: [-1, -1, -1, -1, -1, -1], missing: [] };
 }
 
 // Peta kolom (indeks mulai 0) dari baris header. Nama yang tidak ada bernilai -1 dan masuk missing.
@@ -396,6 +403,7 @@ function layoutFrom_(header) {
     photo: CATEGORIES.map(function (c, i) { return at('Foto ' + (i + 1) + ' - ' + CATEGORY_LABELS[c]); }),
     status: CATEGORIES.map(function (c) { return at('Status ' + CATEGORY_LABELS[c]); }),
     selected: CATEGORIES.map(function (c) { return at('Terpilih ' + CATEGORY_LABELS[c]); }),
+    date: CATEGORIES.map(function (c) { return at('Tanggal Foto - ' + CATEGORY_LABELS[c]); }),
     missing: RESPONSE_HEADER.filter(function (name) { return at(name) < 0; })
   };
 }
@@ -416,7 +424,7 @@ function rowFor_(lay, width, v) {
   put(lay.titik, v.titik);
   put(lay.uploader, v.uploader);
   put(lay.id, v.id);
-  CATEGORIES.forEach(function (c, j) { put(lay.photo[j], v.links[j] || ''); });
+  CATEGORIES.forEach(function (c, j) { put(lay.photo[j], v.links[j] || ''); put(lay.date[j], v.dates[j] || ''); });
   return row;
 }
 
@@ -483,9 +491,10 @@ function readResponses_() {
   return sh.getRange(2, 1, n - 1, width).getValues().map(function (r, i) {
     var at = function (idx) { return idx >= 0 && idx < r.length ? r[idx] : ''; };
     var o = { row: i + 2, timestamp: tsText_(at(lay.timestamp)), modular: str_(at(lay.modular)), titik: str_(at(lay.titik)),
-      uploader: str_(at(lay.uploader)), id: str_(at(lay.id)), links: {}, status: {}, selected: {} };
+      uploader: str_(at(lay.uploader)), id: str_(at(lay.id)), links: {}, status: {}, selected: {}, dates: {} };
     CATEGORIES.forEach(function (c, j) {
       o.links[c] = str_(at(lay.photo[j]));
+      o.dates[c] = str_(at(lay.date[j]));
       o.status[c] = str_(at(lay.status[j]));
       o.selected[c] = str_(at(lay.selected[j]));
     });

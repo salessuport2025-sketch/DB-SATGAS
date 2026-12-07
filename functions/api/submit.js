@@ -26,10 +26,19 @@ export const onRequestPost = ({ request, env }) => handle(async () => {
     }
   }
   if (total > MAX_TOTAL_CHARS) throw new HttpError(413, 'total foto dalam satu kiriman terlalu besar');
+  // Tanggal upload per foto (YYYY-MM-DD), urut sama dengan photos. Opsional: kiriman tanpa dates tetap diterima.
+  const dates = b.dates ?? {};
+  if (typeof dates !== 'object' || Array.isArray(dates)) throw new HttpError(400, 'dates wajib berupa objek');
+  for (const [kategori, list] of Object.entries(dates)) {
+    if (!Array.isArray(list) || list.some((d) => typeof d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(Date.parse(d)))) {
+      throw new HttpError(400, `tanggal ${kategori} harus YYYY-MM-DD`);
+    }
+  }
   return json(await callScript(env, 'submit', {
     modular: needText(b.modular, 'modular'),
     titik: needText(b.titik, 'titik'),
     uploader: needText(b.uploader, 'uploader', 100),
     photos: b.photos,
+    dates,
   }));
 });

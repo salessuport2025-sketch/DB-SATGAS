@@ -1,27 +1,41 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { OUT_W, OUT_H, coverRect, levelsFromHistogram, enhanceRgba } from "../js/photo-auto.js";
+import { OUT_W, OUT_H, NO_EDIT, placeRect, levelsFromHistogram, enhanceRgba } from "../js/photo-auto.js";
 
 test("keluaran 16:9 1280x720", () => {
   assert.equal(OUT_W, 1280);
   assert.equal(OUT_H, 720);
 });
 
-test("coverRect memusatkan gambar dan menutup seluruh kotak 16:9", () => {
+test("placeRect tanpa edit memusatkan gambar dan menutup seluruh kotak 16:9", () => {
   // Gambar contoh sekitar 621x339 (hampir 16:9): tinggi pas, lebar dipotong di kiri dan kanan.
-  const r = coverRect(621, 339);
-  assert.ok(Math.abs(r.dh - 720) < 1e-9, JSON.stringify(r));
-  assert.ok(r.dw >= 1280, JSON.stringify(r));
-  assert.ok(Math.abs(r.dx - (1280 - r.dw) / 2) < 1e-9, "dx di tengah");
-  assert.ok(Math.abs(r.dy) < 1e-9, "dy nol");
+  const r = placeRect(621, 339, NO_EDIT);
+  assert.ok(Math.abs(r.s * 339 - 720) < 1e-9, JSON.stringify(r));
+  assert.ok(r.s * 621 >= 1280, JSON.stringify(r));
+  assert.equal(r.cx, 640);
+  assert.equal(r.cy, 360);
 });
 
-test("coverRect untuk foto portrait 3:4 memotong tinggi dari tengah", () => {
-  const r = coverRect(3000, 4000);
-  assert.ok(Math.abs(r.dw - 1280) < 1e-9, JSON.stringify(r));
-  assert.ok(r.dh >= 720, JSON.stringify(r));
-  assert.ok(Math.abs(r.dy - (720 - r.dh) / 2) < 1e-9, "dy di tengah");
-  assert.equal(r.dx, 0);
+test("placeRect untuk foto portrait 3:4 memotong tinggi dari tengah", () => {
+  const r = placeRect(3000, 4000, NO_EDIT);
+  assert.ok(Math.abs(r.s * 3000 - 1280) < 1e-9, JSON.stringify(r));
+  assert.ok(r.s * 4000 >= 720, JSON.stringify(r));
+  assert.equal(r.cx, 640);
+});
+
+test("placeRect: putar 90 derajat memakai sisi yang sudah ditukar", () => {
+  const landscape = placeRect(4000, 3000, { ...NO_EDIT, rot: 90 });
+  const portrait = placeRect(3000, 4000, NO_EDIT);
+  assert.ok(Math.abs(landscape.s - portrait.s) < 1e-9, `${landscape.s} vs ${portrait.s}`);
+});
+
+test("placeRect: zoom 2 dan geser ke kanan menggeser pusat, tepi tetap tertutup", () => {
+  const r = placeRect(621, 339, { ...NO_EDIT, zoom: 2, px: 1 });
+  const dw = 621 * r.s;
+  assert.ok(Math.abs(r.s / placeRect(621, 339, NO_EDIT).s - 2) < 1e-9, "skala dua kali");
+  assert.ok(Math.abs(r.cx - (640 + (dw - 1280) / 2)) < 1e-9, `cx ${r.cx}`);
+  // Geser tidak boleh membuka celah di tepi kiri: tepi kiri gambar tidak melewati 0.
+  assert.ok(r.cx - dw / 2 <= 0 + 1e-9, "tepi kiri tertutup");
 });
 
 test("levelsFromHistogram membuang 0,5% ujung dan tidak melebarkan gambar yang rata", () => {
