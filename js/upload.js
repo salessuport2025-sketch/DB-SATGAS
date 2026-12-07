@@ -5,7 +5,7 @@
 //    Tiap foto punya tanggal upload sendiri (default hari ini). Foto terbaru ditandai "Terbaru".
 // 3. Tombol Kirim di bawah daftar mengirim semua kategori yang tersimpan sekaligus (satu submit).
 import { CATEGORIES } from "./core.js";
-import { NO_EDIT, loadImage, renderPhoto, toJpeg } from "./photo-auto.js";
+import { NO_EDIT, OUT_W, loadImage, placeRect, renderPhoto, toJpeg } from "./photo-auto.js";
 import { MAX_PHOTOS, countPhotos, payloadPhotos } from "../form/js/photos.js";
 
 const $ = (id) => document.getElementById(id);
@@ -162,11 +162,27 @@ function editView() {
     b.addEventListener("click", () => { fn(); update(); });
     return b;
   };
-  const slider = (label, min, max, step, key) => {
-    const input = el("input", { type: "range", min, max, step, value: e.t[key] });
-    input.addEventListener("input", () => { e.t[key] = Number(input.value); update(); });
-    return el("label", { className: "up-ctl" }, el("span", { textContent: label }), input);
-  };
+  // Geser foto dengan seret (mouse, sentuh, pena). Jarak layar dikonversi ke piksel keluaran, lalu ke rentang -1..1.
+  let drag = null;
+  host.addEventListener("pointerdown", (ev) => { drag = { x: ev.clientX, y: ev.clientY }; host.setPointerCapture(ev.pointerId); });
+  host.addEventListener("pointermove", (ev) => {
+    if (!drag) return;
+    const k = OUT_W / host.getBoundingClientRect().width;
+    const { ox, oy } = placeRect(e.img.naturalWidth, e.img.naturalHeight, e.t);
+    if (ox) e.t.px = Math.min(1, Math.max(-1, e.t.px + ((ev.clientX - drag.x) * k) / ox));
+    if (oy) e.t.py = Math.min(1, Math.max(-1, e.t.py + ((ev.clientY - drag.y) * k) / oy));
+    drag = { x: ev.clientX, y: ev.clientY };
+    update();
+  });
+  const endDrag = () => { drag = null; };
+  host.addEventListener("pointerup", endDrag);
+  host.addEventListener("pointercancel", endDrag);
+  // Zoom 1x sampai 3x, ditampilkan sebagai persen (100%-300%).
+  const pct = (z) => `${Math.round(z * 100)}%`;
+  const zoomValue = el("span", { textContent: pct(e.t.zoom) });
+  const zoomInput = el("input", { type: "range", min: 1, max: 3, step: 0.01, value: e.t.zoom });
+  zoomInput.addEventListener("input", () => { e.t.zoom = Number(zoomInput.value); zoomValue.textContent = pct(e.t.zoom); update(); });
+  const zoom = el("label", { className: "up-ctl" }, el("span", { className: "up-ctl-row" }, el("span", { textContent: "Zoom crop" }), zoomValue), zoomInput);
   const reset = el("button", { type: "button", className: "up-back", textContent: "Reset" });
   reset.addEventListener("click", () => { e.t = { ...NO_EDIT }; render(); });
   const back = el("button", { type: "button", className: "up-back", textContent: "‹ Kembali" });
@@ -185,10 +201,8 @@ function editView() {
       tool("⟳ Kanan", "Putar ke kanan", () => { e.t.rot = (e.t.rot + 90) % 360; }),
       tool("⇆ Balik H", "Balik horizontal", () => { e.t.flipH = !e.t.flipH; }),
       tool("⇅ Balik V", "Balik vertikal", () => { e.t.flipV = !e.t.flipV; })),
-    slider("Ukuran crop (zoom)", 1, 3, 0.01, "zoom"),
-    slider("Geser kiri–kanan", -1, 1, 0.01, "px"),
-    slider("Geser atas–bawah", -1, 1, 0.01, "py"),
-    el("p", { className: "up-hint", textContent: "Crop tetap 16:9. Zoom memperbesar area yang terlihat." }),
+    zoom,
+    el("p", { className: "up-hint", textContent: "Crop tetap 16:9. Seret foto di pratinjau untuk menggeser." }),
     msgEl(),
     el("div", { className: "up-foot up-foot-2" }, cancel, save),
     reset);

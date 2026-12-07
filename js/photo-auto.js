@@ -18,7 +18,9 @@ export function placeRect(srcW, srcH, t, outW = OUT_W, outH = OUT_H) {
   const s = Math.max(outW / w, outH / h) * t.zoom;
   const dw = w * s;
   const dh = h * s;
-  return { s, cx: outW / 2 + t.px * Math.max(0, (dw - outW) / 2), cy: outH / 2 + t.py * Math.max(0, (dh - outH) / 2) };
+  const ox = Math.max(0, (dw - outW) / 2); // sisa gambar yang bisa digeser ke kiri atau kanan
+  const oy = Math.max(0, (dh - outH) / 2);
+  return { s, ox, oy, cx: outW / 2 + t.px * ox, cy: outH / 2 + t.py * oy };
 }
 
 // Batas level dari histogram luma (0..255). Membuang sekitar clip (0,5%) piksel paling gelap dan paling terang.

@@ -66,7 +66,7 @@ function popupFor(p) {
 }
 
 // ---------- Peta ----------
-const map = L.map("map", { zoomControl: true, scrollWheelZoom: false }).setView([-2.5, 118], 5);
+const map = L.map("map", { zoomControl: true, scrollWheelZoom: true }).setView([-2.5, 118], 5);
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19,
   attribution: "&copy; OpenStreetMap",
