@@ -103,8 +103,7 @@ function catView() {
   const room = MAX_PHOTOS - st.draft.length;
   const full = room <= 0 || st.busy;
   const addCamera = el("label", { className: `up-add${full ? " disabled" : ""}` }, "📷 Kamera");
-  const addGallery = el("label", { className: `up-add${full ? " disabled" : ""}` }, "🖼 Galeri");
-  for (const [label, multiple, capture] of [[addCamera, false, true], [addGallery, true, false]]) {
+  for (const [label, multiple, capture] of [[addCamera, false, true]]) {
     const input = el("input", { type: "file", accept: "image/*", className: "sr", disabled: full, multiple });
     if (capture) input.setAttribute("capture", "environment");
     input.addEventListener("change", () => {
@@ -143,7 +142,7 @@ function catView() {
       el("p", { className: "up-example-title", textContent: "Contoh Pengambilan Gambar" }),
       el("img", { className: "up-example-img", src: `/assets/contoh/${EXAMPLE[st.cat]}.jpg`, alt: `Contoh pengambilan gambar ${labelOf(st.cat)}`, loading: "lazy" }),
       el("p", { className: "up-hint", textContent: "Ambil foto dalam posisi landscape (HP dimiringkan). Tidak perlu timestamp, cukup foto yang bagus dan jelas." })),
-    el("div", { className: "up-add-row" }, addCamera, addGallery),
+    el("div", { className: "up-add-row up-add-single" }, addCamera),
     el("p", { className: "up-hint", textContent: "Foto dipotong 16:9 dan dirapikan otomatis. Klik foto untuk putar, balik, atau atur crop." }),
     el("p", { className: "up-count", textContent: `${st.draft.length} dari ${MAX_PHOTOS} foto` }),
     thumbs.length

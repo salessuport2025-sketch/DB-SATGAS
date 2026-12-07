@@ -304,6 +304,7 @@ td.empty { text-align: center; color: var(--ink-muted); padding: 24px 12px; curs
 .up-example-title { margin-bottom: 8px; font-weight: 700; }
 .up-example-img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-sm); background: var(--surface); }
 .up-add-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.up-add-row.up-add-single { grid-template-columns: 1fr; }
 .up-add { position: relative; display: flex; align-items: center; justify-content: center; min-height: 46px; border: 1px solid var(--blue); border-radius: var(--radius-sm); color: var(--blue); font-weight: 600; cursor: pointer; }
 .up-add.disabled { opacity: .5; pointer-events: none; }
 .up-add .sr { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
