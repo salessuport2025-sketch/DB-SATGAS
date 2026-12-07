@@ -855,6 +855,7 @@ function parseCoords_(input) {
   try { s = decodeURIComponent(s); } catch (err) { /* pakai teks asli */ }
   var patterns = [
     /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,
+    /!2m2!1d(-?\d+\.\d+)!2d(-?\d+\.\d+)/, // link dir: pin tujuan, urutan lng lalu lat (sebelum @, yang berupa tengah peta)
     /@(-?\d+\.\d+),\s*(-?\d+\.\d+)/,
     /\/maps\/search\/(-?\d+\.\d+)(?:,|\+|%20|\s)+(-?\d+\.\d+)/i,
     /\/maps\/place\/(-?\d+\.\d+),\s*(-?\d+\.\d+)/,
@@ -864,7 +865,8 @@ function parseCoords_(input) {
   for (var i = 0; i < patterns.length; i++) {
     var m = s.match(patterns[i]);
     if (!m) continue;
-    var lat = Number(m[1]), lng = Number(m[2]);
+    var a = Number(m[1]), b = Number(m[2]);
+    var lat = i === 1 ? b : a, lng = i === 1 ? a : b;
     if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return { lat: lat, lng: lng };
   }
   return null;

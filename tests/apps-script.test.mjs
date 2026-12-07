@@ -773,3 +773,11 @@ test('submit_ menulis tanggal per foto sejajar dengan link, dan adminSubmissions
     ['https://drive.google.com/open?id=G2', '2026-12-01'],
   ]);
 });
+
+test('parseCoords_ mengambil pin dari link dir, bukan tengah peta di @', () => {
+  const { parseCoords_ } = load();
+  const dir = 'https://www.google.com/maps/dir/0.4358144,101.3317632/Rest+Area+KM+36A+Tol+Pekanbaru+-+Bangkinang/@0.4126382,100.8438019,10z/data=!3m1!4b1!4m9!4m8!1m1!4e1!1m5!1m1!1s0x31d515bd420ad2a1:0x4099d76b349cedda!2m2!1d101.0472984!2d0.4114383?entry=ttu';
+  assert.deepEqual(parseCoords_(dir), { lat: 0.4114383, lng: 101.0472984 });
+  // Link place dengan !3d!4d tetap diutamakan dan tidak berubah.
+  assert.deepEqual(parseCoords_('https://www.google.com/maps/place/SPBU/@4.9,97.7,17z/data=!2m2!1d97.7!2d4.9!3d4.9396673!4d97.77965'), { lat: 4.9396673, lng: 97.77965 });
+});
