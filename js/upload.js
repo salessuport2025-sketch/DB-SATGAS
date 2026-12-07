@@ -121,12 +121,9 @@ function catView() {
     const del = el("button", { type: "button", className: "thumb-x", textContent: "×" });
     del.setAttribute("aria-label", `Hapus foto ${i + 1}`);
     del.addEventListener("click", () => { st.draft.splice(i, 1); render(); });
-    const date = el("input", { type: "date", className: "up-date", value: photo.date, max: todayIso() });
-    date.setAttribute("aria-label", `Tanggal upload foto ${i + 1}`);
-    date.addEventListener("change", () => { if (date.value) photo.date = date.value; else date.value = photo.date; });
     const latest = i === st.draft.length - 1;
     return el("div", { className: `up-photo${latest ? " is-latest" : ""}` },
-      open, del, latest ? el("span", { className: "up-badge", textContent: "Terbaru" }) : "", date);
+      open, del, latest ? el("span", { className: "up-badge", textContent: "Terbaru" }) : "");
   });
 
   const back = el("button", { type: "button", className: "up-back", textContent: "‹ Kembali" });
@@ -324,7 +321,9 @@ async function sendAll() {
     const keys = CATEGORIES.map(([key]) => key);
     const urls = Object.fromEntries(Object.entries(session.saved).map(([k, list]) => [k, list.map((p) => p.url)]));
     const photos = payloadPhotos(urls, keys);
-    const dates = Object.fromEntries(keys.filter((k) => photos[k]).map((k) => [k, session.saved[k].map((p) => p.date)]));
+    // Tanggal diambil dari waktu submit, bukan dari kalender per foto.
+    const today = todayIso();
+    const dates = Object.fromEntries(keys.filter((k) => photos[k]).map((k) => [k, session.saved[k].map(() => today)]));
     const res = await fetch("/api/submit", {
       method: "POST",
       headers: { "content-type": "application/json" },
