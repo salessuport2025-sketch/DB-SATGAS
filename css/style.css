@@ -316,11 +316,14 @@ td.empty { text-align: center; color: var(--ink-muted); padding: 24px 12px; curs
 .up-photo.is-latest .up-thumb { outline: 2px solid var(--blue-ink); outline-offset: -2px; }
 .up-badge { position: absolute; top: 6px; left: 6px; padding: 2px 6px; border-radius: 4px; background: var(--blue-ink); color: #fff; font-size: 11px; font-weight: 700; }
 .up-date { width: 100%; min-height: 40px; padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
-.up-preview img, .up-preview canvas { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--radius-sm); background: var(--surface-alt); }
+.up-preview { touch-action: none; cursor: grab; user-select: none; }
+.up-preview:active { cursor: grabbing; }
+.up-preview img, .up-preview canvas { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--radius-sm); }
 .up-tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .up-tool { min-height: 40px; padding: 6px; border: 1px solid var(--blue); border-radius: var(--radius-sm); background: var(--surface); color: var(--blue); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .up-ctl { display: grid; gap: 4px; font-size: 13px; }
-.up-ctl input { width: 100%; }
+.up-ctl input { width: 100%; accent-color: var(--blue-ink); }
+.up-ctl-row { display: flex; justify-content: space-between; }
 .up-empty { padding: 12px 0; text-align: center; font-size: 13px; color: var(--ink-muted); }
 .up-msg { min-height: 1.3em; margin: 0; font-size: 13px; color: var(--ink-muted); }
 .up-msg.err { color: var(--red-ink); }
