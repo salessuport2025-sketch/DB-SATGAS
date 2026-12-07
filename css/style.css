@@ -324,6 +324,11 @@ td.empty { text-align: center; color: var(--ink-muted); padding: 24px 12px; curs
 .up-ctl { display: grid; gap: 4px; font-size: 13px; }
 .up-ctl input { width: 100%; accent-color: var(--blue-ink); }
 .up-ctl-row { display: flex; justify-content: space-between; }
+.fab { position: fixed; right: 20px; bottom: 20px; z-index: 1200; width: 56px; height: 56px; border: 0; border-radius: 50%; background: var(--blue-ink); color: #fff; font-size: 30px; line-height: 56px; text-align: center; box-shadow: 0 6px 18px rgba(16, 24, 40, .3); cursor: pointer; }
+.pick-search { width: 100%; min-height: 46px; padding: 10px 12px; margin-bottom: 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); font: inherit; background: var(--surface); color: var(--ink); }
+.pick-list { display: grid; gap: 8px; }
+.pick-item { width: 100%; min-height: 48px; padding: 10px 14px; text-align: left; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+.pick-item:hover { background: var(--surface-alt); }
 .up-empty { padding: 12px 0; text-align: center; font-size: 13px; color: var(--ink-muted); }
 .up-msg { min-height: 1.3em; margin: 0; font-size: 13px; color: var(--ink-muted); }
 .up-msg.err { color: var(--red-ink); }

@@ -719,7 +719,33 @@ $("panel-add").addEventListener("click", () => {
   if (p) openUpload({ modular: p.modular, titik: p.titik }, { onChange: loadPoints });
 });
 
-// Escape menutup lapisan paling atas: lightbox, login, popup tambah dokumentasi, lalu kartu.
+// Tombol + di pojok: pilih titik dulu, lalu popup Tambah dokumentasi untuk titik itu.
+function renderPick() {
+  const found = searchPoints(state.points, $("pick-search").value);
+  $("pick-list").replaceChildren(...found.map((p) => {
+    const b = el("button", { type: "button", className: "pick-item", textContent: pointLabel(p) });
+    b.addEventListener("click", () => { closePick(); openUpload({ modular: p.modular, titik: p.titik }, { onChange: loadPoints }); });
+    return b;
+  }));
+  $("pick-empty").hidden = found.length > 0;
+}
+function openPick() {
+  $("pick").hidden = false;
+  document.body.classList.add("modal-open");
+  $("pick-search").value = "";
+  renderPick();
+  $("pick-search").focus();
+}
+function closePick() {
+  $("pick").hidden = true;
+  document.body.classList.remove("modal-open");
+}
+$("fab-add").addEventListener("click", openPick);
+$("pick-close").addEventListener("click", closePick);
+$("pick-search").addEventListener("input", renderPick);
+$("pick").addEventListener("click", (e) => { if (e.target === $("pick")) closePick(); });
+
+// Escape menutup lapisan paling atas: lightbox, login, pilih titik, popup tambah dokumentasi, lalu kartu.
 document.addEventListener("keydown", (e) => {
   if (!$("lb").hidden) {
     if (e.key === "Escape") closeLb();
@@ -727,6 +753,8 @@ document.addEventListener("keydown", (e) => {
     if (e.key === "ArrowRight") { state.lb++; showLb(); }
   } else if (isLoginOpen()) {
     if (e.key === "Escape") closeLogin();
+  } else if (!$("pick").hidden) {
+    if (e.key === "Escape") closePick();
   } else if (isUploadOpen()) {
     if (e.key === "Escape") closeUpload();
   } else if (!$("catmodal").hidden) {
