@@ -714,9 +714,25 @@ $("login-close").addEventListener("click", closeLogin);
 $("login").addEventListener("click", (e) => { if (e.target === $("login")) closeLogin(); });
 
 // Tambah dokumentasi hanya dari kartu SPBU, jadi lokasinya selalu terkunci ke titik itu.
+// Sebelum popup Tambah dokumentasi, tampilkan pengingat bahwa foto harus landscape.
+let tipNext = null;
+function openUploadTip(loc) {
+  tipNext = () => openUpload(loc, { onChange: loadPoints });
+  $("tip").hidden = false;
+  document.body.classList.add("modal-open");
+  $("tip-ok").focus();
+}
+$("tip-ok").addEventListener("click", () => {
+  $("tip").hidden = true;
+  document.body.classList.remove("modal-open");
+  const next = tipNext;
+  tipNext = null;
+  if (next) next();
+});
+
 $("panel-add").addEventListener("click", () => {
   const p = state.point;
-  if (p) openUpload({ modular: p.modular, titik: p.titik }, { onChange: loadPoints });
+  if (p) openUploadTip({ modular: p.modular, titik: p.titik });
 });
 
 // Tombol + di pojok: pilih titik dulu, lalu popup Tambah dokumentasi untuk titik itu.
@@ -724,7 +740,7 @@ function renderPick() {
   const found = searchPoints(state.points, $("pick-search").value);
   $("pick-list").replaceChildren(...found.map((p) => {
     const b = el("button", { type: "button", className: "pick-item", textContent: pointLabel(p) });
-    b.addEventListener("click", () => { closePick(); openUpload({ modular: p.modular, titik: p.titik }, { onChange: loadPoints }); });
+    b.addEventListener("click", () => { closePick(); openUploadTip({ modular: p.modular, titik: p.titik }); });
     return b;
   }));
   $("pick-empty").hidden = found.length > 0;
