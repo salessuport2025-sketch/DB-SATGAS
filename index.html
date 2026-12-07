@@ -227,6 +227,23 @@
   </div>
 </div>
 
+<button id="fab-add" class="fab" type="button" aria-label="Tambah foto">+</button>
+
+<div id="pick" class="upload" hidden role="dialog" aria-modal="true" aria-labelledby="pick-title">
+  <div class="upload-box">
+    <div class="accent" aria-hidden="true"></div>
+    <div class="upload-head">
+      <h2 id="pick-title">Tambah Foto</h2>
+      <button id="pick-close" class="icon-btn" type="button" aria-label="Tutup pilihan titik">×</button>
+    </div>
+    <div class="upload-body">
+      <input id="pick-search" class="pick-search" type="search" placeholder="Cari Lokasi Modular atau Titik" aria-label="Cari titik SPBU">
+      <div id="pick-list" class="pick-list"></div>
+      <p id="pick-empty" class="muted" hidden>Tidak ada titik yang cocok.</p>
+    </div>
+  </div>
+</div>
+
 <div id="login" class="login-pop" hidden role="dialog" aria-modal="true" aria-label="Login">
   <div class="login-box">
     <button id="login-close" class="icon-btn login-close" type="button" aria-label="Tutup login">×</button>
