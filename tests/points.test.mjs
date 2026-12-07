@@ -16,3 +16,20 @@ test('titik dari Apps Script diteruskan apa adanya, termasuk yang lat/lng null',
     globalThis.fetch = realFetch;
   }
 });
+
+test('titik Japek II tanpa koordinat dipasang dari override, yang sudah ada tidak diubah', async () => {
+  const realFetch = globalThis.fetch;
+  const link = 'https://maps.app.goo.gl/wzgq8ocmkzEmoQ8E8';
+  const rows = [
+    { titik: 'Japek II', maps: link, lat: null, lng: null },
+    { titik: 'Lain', maps: link, lat: 1, lng: 2 },
+  ];
+  globalThis.fetch = async () => new Response(JSON.stringify(rows));
+  try {
+    const out = await (await onRequestGet({ env: { APPS_SCRIPT_URL: 'https://script.test' } })).json();
+    assert.deepEqual(out[0], { titik: 'Japek II', maps: link, lat: -6.4615314, lng: 107.3885963 });
+    assert.deepEqual(out[1], rows[1]);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
