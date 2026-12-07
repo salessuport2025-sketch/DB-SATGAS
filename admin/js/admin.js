@@ -395,7 +395,8 @@
           media,
           el('figcaption', {}, [
             el('div', { class: 'photo-cat', text: it.kategori }),
-            el('div', { class: 'muted', text: (it.uploader || '-') + ' · ' + c.fmtDate(it.created_at) + ' · ' + badge })
+            el('div', { class: 'muted', text: (it.uploader || '-') + ' · ' + c.fmtDate(it.created_at) + ' · ' + badge }),
+            /^\d{4}-\d{2}-\d{2}$/.test(it.tanggal || '') ? el('div', { class: 'muted', text: 'Tanggal foto: ' + it.tanggal.split('-').reverse().join('/') }) : ''
           ])
         ]),
         el('div', { class: 'photo-pick' }, [mk('diterima', '✓ Diterima'), mk('ditolak', '✕ Tolak'), pickBtn, delBtn])

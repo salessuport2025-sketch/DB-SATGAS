@@ -1,17 +1,24 @@
-// Foto otomatis untuk popup "Tambah dokumentasi": crop tengah 16:9 (cover), lalu perbaikan otomatis
-// (auto-levels, kontras dan saturasi ringan, penajaman ringan). Tidak ada langkah manual.
-// Keluaran JPEG 1280x720 dengan kualitas 0,85. Bagian hitungan dibuat murni supaya bisa dites di Node.
+// Foto untuk popup "Tambah dokumentasi": crop 16:9 (cover) dengan putar, balik, zoom, dan geser, lalu perbaikan otomatis
+// (auto-levels, kontras dan saturasi ringan, penajaman ringan). Keluaran JPEG 1280x720 kualitas 0,85.
+// Bagian hitungan dibuat murni supaya bisa dites di Node.
 
 export const OUT_W = 1280;
 export const OUT_H = 720;
 const JPEG_QUALITY = 0.85;
 
-// Kotak sumber di tengah: gambar diperbesar sampai menutup seluruh kotak keluaran, sisi lebihnya dipotong dari tengah.
-export function coverRect(srcW, srcH, outW = OUT_W, outH = OUT_H) {
-  const s = Math.max(outW / srcW, outH / srcH);
-  const dw = srcW * s;
-  const dh = srcH * s;
-  return { dx: (outW - dw) / 2, dy: (outH - dh) / 2, dw, dh };
+// Pengeditan satu foto. rot: derajat putar (0/90/180/270). zoom 1..3 (1 = crop penuh). px, py -1..1: geser dari tengah.
+export const NO_EDIT = { rot: 0, flipH: false, flipV: false, zoom: 1, px: 0, py: 0 };
+
+// Letak gambar di kotak keluaran setelah diputar dan diperbesar. Gambar selalu menutup kotak (cover), sisi lebihnya dipotong.
+// Dengan NO_EDIT, gambar dipusatkan dan sisi lebih dipotong dari tengah. s = skala, (cx, cy) = pusat gambar.
+export function placeRect(srcW, srcH, t, outW = OUT_W, outH = OUT_H) {
+  const sideways = t.rot % 180 !== 0;
+  const w = sideways ? srcH : srcW;
+  const h = sideways ? srcW : srcH;
+  const s = Math.max(outW / w, outH / h) * t.zoom;
+  const dw = w * s;
+  const dh = h * s;
+  return { s, cx: outW / 2 + t.px * Math.max(0, (dw - outW) / 2), cy: outH / 2 + t.py * Math.max(0, (dh - outH) / 2) };
 }
 
 // Batas level dari histogram luma (0..255). Membuang sekitar clip (0,5%) piksel paling gelap dan paling terang.
@@ -72,33 +79,35 @@ function sharpen(d, w, h) {
   }
 }
 
-// Ubah satu berkas gambar jadi data URL JPEG 1280x720 (crop 16:9 di tengah, lalu perbaikan otomatis).
-// Reject kalau berkas tidak bisa dibuka sebagai gambar.
-export function autoPhoto(file) {
+export function loadImage(file) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      try {
-        const canvas = document.createElement("canvas");
-        canvas.width = OUT_W;
-        canvas.height = OUT_H;
-        const ctx = canvas.getContext("2d");
-        const r = coverRect(img.naturalWidth, img.naturalHeight);
-        ctx.drawImage(img, r.dx, r.dy, r.dw, r.dh);
-        const px = ctx.getImageData(0, 0, OUT_W, OUT_H);
-        enhanceRgba(px.data, OUT_W, OUT_H);
-        ctx.putImageData(px, 0, 0);
-        resolve(canvas.toDataURL("image/jpeg", JPEG_QUALITY));
-      } catch (err) {
-        reject(err);
-      }
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error("Foto tidak bisa dibuka"));
-    };
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Foto tidak bisa dibuka")); };
     img.src = url;
   });
 }
+
+// Gambar dengan pengeditan t jadi kanvas. enhance false untuk pratinjau yang cepat.
+export function renderPhoto(img, t = NO_EDIT, { w = OUT_W, h = OUT_H, enhance = true } = {}) {
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  const { s, cx, cy } = placeRect(img.naturalWidth, img.naturalHeight, t, w, h);
+  const iw = img.naturalWidth * s;
+  const ih = img.naturalHeight * s;
+  ctx.translate(cx, cy);
+  ctx.scale(t.flipH ? -1 : 1, t.flipV ? -1 : 1);
+  ctx.rotate((t.rot * Math.PI) / 180);
+  ctx.drawImage(img, -iw / 2, -ih / 2, iw, ih);
+  if (enhance) {
+    const px = ctx.getImageData(0, 0, w, h);
+    enhanceRgba(px.data, w, h);
+    ctx.putImageData(px, 0, 0);
+  }
+  return canvas;
+}
+
+export const toJpeg = (canvas) => canvas.toDataURL("image/jpeg", JPEG_QUALITY);
