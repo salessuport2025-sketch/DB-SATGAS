@@ -59,10 +59,24 @@ function infoLines(p) {
 function popupFor(p) {
   const btn = el("button", { type: "button", className: "pop-btn", textContent: "Lihat Detail" });
   btn.addEventListener("click", () => { map.closePopup(); showDetail(p); });
+  // Share link Maps: pakai Web Share bila ada; kalau tidak, salin ke clipboard dan tampilkan konfirmasi di tombol.
+  const label = "Share link Maps";
+  const share = el("button", { type: "button", className: "pop-btn pop-btn-alt", textContent: label });
+  share.addEventListener("click", async () => {
+    const url = `https://www.google.com/maps?q=${p.lat},${p.lng}`;
+    const flash = (t) => { share.textContent = t; setTimeout(() => { share.textContent = label; }, 2000); };
+    try {
+      if (navigator.share) await navigator.share({ title: p.titik || "Titik SPBU", url });
+      else { await navigator.clipboard.writeText(url); flash("Link tersalin"); }
+    } catch (e) {
+      if (e.name !== "AbortError") flash("Gagal menyalin");
+    }
+  });
   return el("div", { className: "popup" },
     el("strong", { textContent: p.titik || "(tanpa nama)" }),
     infoLines(p),
-    btn);
+    btn,
+    share);
 }
 
 // ---------- Peta ----------
