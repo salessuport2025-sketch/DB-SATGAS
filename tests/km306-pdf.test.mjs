@@ -22,7 +22,7 @@ test("PDF landscape: cover, ringkasan, lalu satu halaman per SPBU", async () => 
   assert.equal(doc.opts.orientation, "landscape");
   assert.equal(doc.pages, 4);
   assert.ok(doc.texts.includes("Dokumentasi Satgas"));
-  assert.ok(doc.texts.includes("Area: T"));
+  assert.ok(doc.texts.includes("Cakupan: 2 SPBU  ·  Tanggal: 9 Desember 2026"));
   assert.ok(doc.texts.includes("Ringkasan"));
   assert.ok(doc.texts.includes("KM 2"));
   assert.ok(doc.texts.some((t) => t.includes("9 Desember 2026")));

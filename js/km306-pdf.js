@@ -39,7 +39,7 @@ function header(doc, title) {
 
 // Cover: header dan footer sama dengan halaman isi; gambar latar mengisi area di antaranya tanpa celah.
 const COVER_TOP = 23.5, COVER_BOTTOM = 0.918 * H;
-function cover(doc, { scope, date }) {
+function cover(doc, { count, date }) {
   doc.addImage(COVER_BG, 0, COVER_TOP, W, COVER_BOTTOM - COVER_TOP);
   placeLogo(doc, "headerLeft", 0, 0, 0.2207 * W);
   placeLogo(doc, "headerRight", 0.7704 * W, -0.008 * H, 0.2295 * W);
@@ -47,8 +47,8 @@ function cover(doc, { scope, date }) {
   doc.setFont("helvetica", "bold"); doc.setFontSize(30); doc.setTextColor(255, 255, 255);
   doc.text("Dokumentasi Satgas", 0.0129 * W + 8, 0.5 * H + 17);
   doc.setFont("helvetica", "normal"); doc.setFontSize(15);
-  doc.text(`Area: ${scope}`, 0.0129 * W + 8, 0.5 * H + 31);
-  doc.text(`Tanggal: ${date}`, 0.0129 * W + 8, 0.5 * H + 42);
+  doc.text("Natal & Tahun Baru 2026/2027", 0.0129 * W + 8, 0.5 * H + 31);
+  doc.text(`Cakupan: ${count} SPBU  ·  Tanggal: ${date}`, 0.0129 * W + 8, 0.5 * H + 42);
   footer(doc);
 }
 
@@ -113,11 +113,11 @@ async function spbuPage(doc, p, loader) {
 }
 
 // Satu dokumen PDF: cover, ringkasan, lalu satu halaman per SPBU. Mengembalikan dokumen jsPDF (belum diunduh).
-export async function buildKm306Pdf(points, { jsPDF, title = "Dokumentasi SPBU", scope = title, loader = loadImage, now = new Date() } = {}) {
+export async function buildKm306Pdf(points, { jsPDF, title = "Dokumentasi SPBU", loader = loadImage, now = new Date() } = {}) {
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: [W, H] });
   doc.setProperties({ title });
   const date = now.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
-  cover(doc, { scope, date });
+  cover(doc, { count: points.length, date });
   doc.addPage(); summary(doc, points);
   for (const p of points) { doc.addPage(); await spbuPage(doc, p, loader); }
   return doc;
