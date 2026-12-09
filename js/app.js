@@ -711,11 +711,23 @@ async function loadPoints() {
 // ---------- Kontrol ----------
 $("search").addEventListener("input", (e) => { state.query = e.target.value; state.recapPage = 1; renderRecap(); });
 $("tsize").addEventListener("change", (e) => { state.recapSize = Number(e.target.value); state.recapPage = 1; renderRecap(); });
-document.querySelectorAll('input[name="kat"]').forEach((cb) => cb.addEventListener("change", () => {
-  state.kats = [...document.querySelectorAll('input[name="kat"]:checked')].map((i) => i.value);
+// Kategori: "Semua" mencentang semua. Semua tercentang atau tidak ada yang dipilih = tanpa filter kategori.
+function katChanged(e) {
+  const boxes = [...document.querySelectorAll('#kat-box input[name="kat"]')];
+  if (e?.target.id === "kat-all") boxes.forEach((b) => { b.checked = e.target.checked; });
+  const on = boxes.filter((b) => b.checked).map((b) => b.value);
+  $("kat-all").checked = on.length === boxes.length;
+  state.kats = on.length === boxes.length ? [] : on;
   $("kat-sum").textContent = state.kats.length ? `${state.kats.length} kategori dipilih` : "Semua kategori";
   state.recapPage = 1; renderRecap();
-}));
+}
+document.querySelectorAll("#kat-box input[type=\"checkbox\"]").forEach((cb) => cb.addEventListener("change", katChanged));
+$("kat-reset").addEventListener("click", () => {
+  document.querySelectorAll("#kat-box input[type=\"checkbox\"]").forEach((b) => { b.checked = false; });
+  $("kat-status").value = "";
+  state.katStatus = "";
+  katChanged();
+});
 $("kat-status").addEventListener("change", (e) => { state.katStatus = e.target.value; state.recapPage = 1; renderRecap(); });
 // Dropdown kategori menutup saat klik di luar kotaknya.
 document.addEventListener("click", (e) => { if (!$("kat-box").contains(e.target)) $("kat-box").open = false; });
