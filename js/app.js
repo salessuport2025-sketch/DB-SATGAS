@@ -717,6 +717,8 @@ document.querySelectorAll('input[name="kat"]').forEach((cb) => cb.addEventListen
   state.recapPage = 1; renderRecap();
 }));
 $("kat-status").addEventListener("change", (e) => { state.katStatus = e.target.value; state.recapPage = 1; renderRecap(); });
+// Dropdown kategori menutup saat klik di luar kotaknya.
+document.addEventListener("click", (e) => { if (!$("kat-box").contains(e.target)) $("kat-box").open = false; });
 $("tprev").addEventListener("click", () => { state.recapPage--; renderRecap(); });
 $("tnext").addEventListener("click", () => { state.recapPage++; renderRecap(); });
 
