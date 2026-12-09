@@ -1,6 +1,6 @@
 import {
   CATEGORIES, progressByMor, morNames, inMor, progressByCategory, normalizePoints, pageOf, completeness, searchPoints, sortPoints, pointLabel, findPoint,
-  spbuUrl, spbuFromSearch, findSpbu, driveFullUrl, mainPhoto, canTakeMapFocus, mapKeyAction, inKategori,
+  spbuUrl, spbuFromSearch, findSpbu, driveFullUrl, mainPhoto, canTakeMapFocus, mapKeyAction, inKategori, katList,
 } from "./core.js";
 import { buildKm306Html } from "./km306.js";
 import { buildKm306Pptx } from "./km306-ppt.js";
@@ -24,7 +24,7 @@ const state = {
   point: null,            // SPBU yang kartunya terbuka
   selected: null,         // SPBU yang disorot di peta dan rekap
   lb: 0, list: [],
-  query: "", kat: "", katBelum: false, recapPage: 1, recapSize: 25,
+  query: "", kats: [], katStatus: "", recapPage: 1, recapSize: 25,
 };
 
 const hasCoords = (p) => p.lat !== null && p.lng !== null;
@@ -322,16 +322,17 @@ $("finder").addEventListener("keydown", (e) => {
 
 // ---------- Rekap SPBU ----------
 // Enam segmen kecil: hijau = kategori sudah ada foto, abu-abu = belum. Nama kategori di tooltip.
-function segments(p) {
+function segments(p, kats) {
   return el("span", { className: "seg", "aria-hidden": "true" },
-    ...CATEGORIES.map(([key, label]) => el("i", {
+    ...CATEGORIES.filter(([key]) => kats.includes(key)).map(([key, label]) => el("i", {
       className: count(p, key) ? "on" : "",
       title: `${label}: ${count(p, key)} foto`,
     })));
 }
 
 function recapItem(p, no) {
-  const { filled, total, level } = completeness(p);
+  const kats = katList(state.kats);
+  const { filled, total, level } = completeness(p, state.kats);
   const btn = el("button", {
     type: "button",
     className: `rekap-row${isSame(p, state.selected) ? " is-selected" : ""}`,
@@ -341,7 +342,7 @@ function recapItem(p, no) {
     el("span", { className: "rekap-main" },
       el("strong", { textContent: p.titik || "(tanpa nama)" }),
       el("span", { className: "muted", textContent: p.modular || "–" })),
-    segments(p),
+    segments(p, kats),
     el("span", { className: `chip chip-${LEVEL_CHIP[level]}`, textContent: `${filled}/${total}` }));
   btn.addEventListener("click", () => focusPoint(p));
   btn.addEventListener("mouseenter", () => markerByKey.get(keyOf(p))?.m.setRadius(R_HOVER));
@@ -353,7 +354,7 @@ function recapItem(p, no) {
 }
 
 function renderRecap() {
-  const found = searchPoints(state.sorted, state.query).filter((p) => inMor(p, state.mor) && inKategori(p, state.kat, state.katBelum));
+  const found = searchPoints(state.sorted, state.query).filter((p) => inMor(p, state.mor) && inKategori(p, state.kats, state.katStatus));
   const { items, page, pages } = pageOf(found, state.recapPage, state.recapSize);
   state.recapPage = page;
 
@@ -710,8 +711,12 @@ async function loadPoints() {
 // ---------- Kontrol ----------
 $("search").addEventListener("input", (e) => { state.query = e.target.value; state.recapPage = 1; renderRecap(); });
 $("tsize").addEventListener("change", (e) => { state.recapSize = Number(e.target.value); state.recapPage = 1; renderRecap(); });
-$("kat").addEventListener("change", (e) => { state.kat = e.target.value; state.recapPage = 1; renderRecap(); });
-$("kat-status").addEventListener("change", (e) => { state.katBelum = e.target.value === "belum"; state.recapPage = 1; renderRecap(); });
+document.querySelectorAll('input[name="kat"]').forEach((cb) => cb.addEventListener("change", () => {
+  state.kats = [...document.querySelectorAll('input[name="kat"]:checked')].map((i) => i.value);
+  $("kat-sum").textContent = state.kats.length ? `${state.kats.length} kategori dipilih` : "Semua kategori";
+  state.recapPage = 1; renderRecap();
+}));
+$("kat-status").addEventListener("change", (e) => { state.katStatus = e.target.value; state.recapPage = 1; renderRecap(); });
 $("tprev").addEventListener("click", () => { state.recapPage--; renderRecap(); });
 $("tnext").addEventListener("click", () => { state.recapPage++; renderRecap(); });
 
