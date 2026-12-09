@@ -541,7 +541,7 @@ function pdfVisible() {
   const mor = $("pdf-mor").value;
   const st = $("pdf-status").value;
   return state.points.map((p, i) => ({ p, i })).filter(({ p }) => inMor(p, mor)
-    && (!st || (st === "lengkap") === (completeness(p).level === "full")));
+    && (!st || (st === "lengkap") === (completeness(p).level === "full")) && inKategori(p, state.kats, state.katStatus));
 }
 
 function setPdfMsg(text) { $("pdf-msg").textContent = text || ""; }
@@ -710,26 +710,39 @@ async function loadPoints() {
 // ---------- Kontrol ----------
 $("search").addEventListener("input", (e) => { state.query = e.target.value; state.recapPage = 1; renderRecap(); });
 $("tsize").addEventListener("change", (e) => { state.recapSize = Number(e.target.value); state.recapPage = 1; renderRecap(); });
-// Kategori: "Semua" mencentang semua. Tanpa centang sama sekali = tidak ada SPBU yang tampil.
-function katChanged(e) {
-  const boxes = [...document.querySelectorAll('#kat-box input[name="kat"]')];
-  if (e?.target.id === "kat-all") boxes.forEach((b) => { b.checked = e.target.checked; });
-  state.kats = boxes.filter((b) => b.checked).map((b) => b.value);
-  $("kat-all").checked = state.kats.length === boxes.length;
-  $("kat-sum").textContent = state.kats.length === boxes.length ? "Semua kategori"
-    : state.kats.length ? `${state.kats.length} kategori dipilih` : "Tidak ada kategori";
-  state.recapPage = 1; renderRecap();
+// Filter kategori dipakai bersama Rekap dan Export. Semua kotak .kat-box dan .kat-status selalu disamakan.
+function katUi() {
+  document.querySelectorAll(".kat-box").forEach((box) => {
+    box.querySelectorAll('input[name="kat"]').forEach((b) => { b.checked = state.kats.includes(b.value); });
+    box.querySelector(".kat-all").checked = state.kats.length === CATEGORIES.length;
+    box.querySelector(".kat-sum").textContent = state.kats.length === CATEGORIES.length ? "Semua kategori"
+      : state.kats.length ? `${state.kats.length} kategori dipilih` : "Tidak ada kategori";
+  });
+  document.querySelectorAll(".kat-status").forEach((s) => { s.value = state.katStatus; });
 }
-document.querySelectorAll("#kat-box input[type=\"checkbox\"]").forEach((cb) => cb.addEventListener("change", katChanged));
-$("kat-reset").addEventListener("click", () => {
-  document.querySelectorAll("#kat-box input[type=\"checkbox\"]").forEach((b) => { b.checked = false; });
-  $("kat-status").value = "";
-  state.katStatus = "";
-  katChanged();
+function katRefresh() {
+  katUi();
+  state.recapPage = 1;
+  renderRecap();
+  renderPdfList();
+}
+// "Semua" mencentang semua. Tanpa centang sama sekali = tidak ada SPBU yang tampil.
+document.addEventListener("change", (e) => {
+  if (e.target.matches('.kat-box input[type="checkbox"]')) {
+    const cbs = [...e.target.closest(".kat-box").querySelectorAll('input[name="kat"]')];
+    if (e.target.classList.contains("kat-all")) cbs.forEach((b) => { b.checked = e.target.checked; });
+    state.kats = cbs.filter((b) => b.checked).map((b) => b.value);
+    katRefresh();
+  } else if (e.target.matches(".kat-status")) {
+    state.katStatus = e.target.value;
+    katRefresh();
+  }
 });
-$("kat-status").addEventListener("change", (e) => { state.katStatus = e.target.value; state.recapPage = 1; renderRecap(); });
-// Dropdown kategori menutup saat klik di luar kotaknya.
-document.addEventListener("click", (e) => { if (!$("kat-box").contains(e.target)) $("kat-box").open = false; });
+document.addEventListener("click", (e) => {
+  if (e.target.matches(".kat-reset")) { state.kats = []; state.katStatus = ""; katRefresh(); return; }
+  // Dropdown kategori menutup saat klik di luar kotaknya.
+  document.querySelectorAll(".kat-box").forEach((b) => { if (!b.contains(e.target)) b.open = false; });
+});
 $("tprev").addEventListener("click", () => { state.recapPage--; renderRecap(); });
 $("tnext").addEventListener("click", () => { state.recapPage++; renderRecap(); });
 
