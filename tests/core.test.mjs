@@ -176,17 +176,16 @@ test("mapKeyAction: +/- dan keypad jadi zoom, panah jadi geser", () => {
   assert.deepEqual(mapKeyAction("a", "KeyA"), null);
 });
 
-test("inKategori: tanpa pilihan semua lolos; sudah = ada foto di salah satu kategori terpilih; belum = tidak ada sama sekali", () => {
+test("inKategori: tanpa kategori terpilih tidak ada yang lolos; sudah = ada foto di salah satu kategori terpilih; belum = tidak ada sama sekali", () => {
   const p = { areas: { modular: ["https://x/1.jpg"], tenda: [] } };
-  assert.equal(inKategori(p, [], ""), true);
+  assert.equal(inKategori(p, [], ""), false);
   assert.equal(inKategori(p, ["tenda"], ""), true);
   assert.equal(inKategori(p, ["modular"], "sudah"), true);
   assert.equal(inKategori(p, ["tenda"], "sudah"), false);
   assert.equal(inKategori(p, ["tenda", "modular"], "sudah"), true);
   assert.equal(inKategori(p, ["tenda"], "belum"), true);
   assert.equal(inKategori(p, ["modular"], "belum"), false);
-  assert.equal(inKategori({}, [], "belum"), true);
-  assert.equal(inKategori({}, [], "sudah"), false);
+  assert.equal(inKategori({}, ["modular"], "belum"), true);
+  assert.equal(inKategori({}, ["modular"], "sudah"), false);
   assert.deepEqual(completeness(p, ["modular", "tenda"]), { filled: 1, total: 2, level: "partial" });
 });
-

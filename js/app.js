@@ -1,6 +1,6 @@
 import {
   CATEGORIES, progressByMor, morNames, inMor, progressByCategory, normalizePoints, pageOf, completeness, searchPoints, sortPoints, pointLabel, findPoint,
-  spbuUrl, spbuFromSearch, findSpbu, driveFullUrl, mainPhoto, canTakeMapFocus, mapKeyAction, inKategori, katList,
+  spbuUrl, spbuFromSearch, findSpbu, driveFullUrl, mainPhoto, canTakeMapFocus, mapKeyAction, inKategori,
 } from "./core.js";
 import { buildKm306Html } from "./km306.js";
 import { buildKm306Pptx } from "./km306-ppt.js";
@@ -24,7 +24,7 @@ const state = {
   point: null,            // SPBU yang kartunya terbuka
   selected: null,         // SPBU yang disorot di peta dan rekap
   lb: 0, list: [],
-  query: "", kats: [], katStatus: "", recapPage: 1, recapSize: 25,
+  query: "", kats: CATEGORIES.map(([key]) => key), katStatus: "", recapPage: 1, recapSize: 25,
 };
 
 const hasCoords = (p) => p.lat !== null && p.lng !== null;
@@ -331,7 +331,6 @@ function segments(p, kats) {
 }
 
 function recapItem(p, no) {
-  const kats = katList(state.kats);
   const { filled, total, level } = completeness(p, state.kats);
   const btn = el("button", {
     type: "button",
@@ -342,7 +341,7 @@ function recapItem(p, no) {
     el("span", { className: "rekap-main" },
       el("strong", { textContent: p.titik || "(tanpa nama)" }),
       el("span", { className: "muted", textContent: p.modular || "–" })),
-    segments(p, kats),
+    segments(p, state.kats),
     el("span", { className: `chip chip-${LEVEL_CHIP[level]}`, textContent: `${filled}/${total}` }));
   btn.addEventListener("click", () => focusPoint(p));
   btn.addEventListener("mouseenter", () => markerByKey.get(keyOf(p))?.m.setRadius(R_HOVER));
@@ -711,14 +710,14 @@ async function loadPoints() {
 // ---------- Kontrol ----------
 $("search").addEventListener("input", (e) => { state.query = e.target.value; state.recapPage = 1; renderRecap(); });
 $("tsize").addEventListener("change", (e) => { state.recapSize = Number(e.target.value); state.recapPage = 1; renderRecap(); });
-// Kategori: "Semua" mencentang semua. Semua tercentang atau tidak ada yang dipilih = tanpa filter kategori.
+// Kategori: "Semua" mencentang semua. Tanpa centang sama sekali = tidak ada SPBU yang tampil.
 function katChanged(e) {
   const boxes = [...document.querySelectorAll('#kat-box input[name="kat"]')];
   if (e?.target.id === "kat-all") boxes.forEach((b) => { b.checked = e.target.checked; });
-  const on = boxes.filter((b) => b.checked).map((b) => b.value);
-  $("kat-all").checked = on.length === boxes.length;
-  state.kats = on.length === boxes.length ? [] : on;
-  $("kat-sum").textContent = state.kats.length ? `${state.kats.length} kategori dipilih` : "Semua kategori";
+  state.kats = boxes.filter((b) => b.checked).map((b) => b.value);
+  $("kat-all").checked = state.kats.length === boxes.length;
+  $("kat-sum").textContent = state.kats.length === boxes.length ? "Semua kategori"
+    : state.kats.length ? `${state.kats.length} kategori dipilih` : "Tidak ada kategori";
   state.recapPage = 1; renderRecap();
 }
 document.querySelectorAll("#kat-box input[type=\"checkbox\"]").forEach((cb) => cb.addEventListener("change", katChanged));
