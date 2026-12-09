@@ -36,15 +36,22 @@ function header(doc, title) {
   doc.text(title, W / 2, 0.027 * H + 7, { align: "center" });
 }
 
-function cover(doc, { title, count, date }) {
-  placeLogo(doc, "headerLeft", 0, 0, 0.2207 * W);
-  placeLogo(doc, "headerRight", 0.7704 * W, -0.008 * H, 0.2295 * W);
-  doc.setFont("helvetica", "bold"); doc.setFontSize(30); doc.setTextColor(...RED);
-  doc.text("DOKUMENTASI SATGAS", W / 2, 0.42 * H, { align: "center" });
-  doc.setFontSize(18); doc.setTextColor(...INK);
-  doc.text(title, W / 2, 0.55 * H, { align: "center" });
-  doc.setFont("helvetica", "normal"); doc.setFontSize(12);
-  doc.text(`${count} SPBU  ·  ${date}`, W / 2, 0.64 * H, { align: "center" });
+// Judul laporan dibuat otomatis; subjudul memuat cakupan (nama SPBU atau "Semua SPBU"), jumlah, dan tanggal cetak.
+const COVER_TITLE = ["LAPORAN DOKUMENTASI SATGAS", "NARU 2026/2027"];
+
+function cover(doc, { scope, count, date }) {
+  doc.setFillColor(...RED); doc.rect(0, 0, 14, H, "F");
+  placeLogo(doc, "headerLeft", 30, 14, 0.2207 * W);
+  placeLogo(doc, "headerRight", 0.7704 * W, 14, 0.2 * W);
+  doc.setFont("helvetica", "bold"); doc.setFontSize(34); doc.setTextColor(...INK);
+  doc.text(COVER_TITLE[0], 30, 0.44 * H);
+  doc.setTextColor(...RED);
+  doc.text(COVER_TITLE[1], 30, 0.44 * H + 14);
+  doc.setFillColor(...RED); doc.rect(30, 0.44 * H + 22, 60, 1.2, "F");
+  doc.setFont("helvetica", "normal"); doc.setFontSize(16); doc.setTextColor(...INK);
+  doc.text(scope, 30, 0.44 * H + 34);
+  doc.setFontSize(12); doc.setTextColor(...GREY);
+  doc.text(`${count} SPBU  ·  Dicetak ${date}`, 30, 0.44 * H + 44);
   footer(doc);
 }
 
@@ -109,11 +116,11 @@ async function spbuPage(doc, p, loader) {
 }
 
 // Satu dokumen PDF: cover, ringkasan, lalu satu halaman per SPBU. Mengembalikan dokumen jsPDF (belum diunduh).
-export async function buildKm306Pdf(points, { jsPDF, title = "Dokumentasi SPBU", loader = loadImage, now = new Date() } = {}) {
+export async function buildKm306Pdf(points, { jsPDF, title = "Dokumentasi SPBU", scope = title, loader = loadImage, now = new Date() } = {}) {
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: [W, H] });
   doc.setProperties({ title });
   const date = now.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
-  cover(doc, { title, count: points.length, date });
+  cover(doc, { scope, count: points.length, date });
   doc.addPage(); summary(doc, points);
   for (const p of points) { doc.addPage(); await spbuPage(doc, p, loader); }
   return doc;

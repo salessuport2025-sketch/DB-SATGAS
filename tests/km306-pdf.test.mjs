@@ -21,7 +21,8 @@ test("PDF landscape: cover, ringkasan, lalu satu halaman per SPBU", async () => 
   const doc = await buildKm306Pdf([pt(), full("KM 2")], { jsPDF: FakePdf, title: "T", loader, now: new Date(2026, 11, 9) });
   assert.equal(doc.opts.orientation, "landscape");
   assert.equal(doc.pages, 4);
-  assert.ok(doc.texts.includes("DOKUMENTASI SATGAS"));
+  assert.ok(doc.texts.includes("LAPORAN DOKUMENTASI SATGAS"));
+  assert.ok(doc.texts.includes("T"));
   assert.ok(doc.texts.includes("Ringkasan"));
   assert.ok(doc.texts.includes("KM 2"));
   assert.ok(doc.texts.some((t) => t.includes("9 Desember 2026")));
