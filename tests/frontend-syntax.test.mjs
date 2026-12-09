@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 
 const files = [
-  "js/app.js", "js/core.js", "js/km306.js", "js/km306-ppt.js", "js/km306-logos.js",
+  "js/app.js", "js/core.js", "js/km306-pdf.js", "js/km306-ppt.js", "js/km306-logos.js",
   "form/js/app.js", "form/js/photos.js",
   "admin/js/admin.js",
 ];

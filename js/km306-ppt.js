@@ -1,6 +1,6 @@
-// Versi PPTX (bisa diedit) dari template Dokumentasi Satgas di km306.js. Satu slide per SPBU.
+// Versi PPTX (bisa diedit) dari template Dokumentasi Satgas (sama dengan km306-pdf.js). Satu slide per SPBU.
 // Foto ditempel satu-satu sebagai gambar terpisah, teks (judul, kategori, keterangan) berupa kotak teks asli.
-// Posisi memakai persen dari ukuran slide, sama dengan km306.js. Pembuatan pptx lewat pptxgenjs yang dimuat di index.html.
+// Posisi memakai persen dari ukuran slide. Pembuatan pptx lewat pptxgenjs yang dimuat di index.html.
 import { CATEGORIES, mainPhoto } from "./core.js";
 import { LOGO_DATA } from "./km306-logos.js";
 
@@ -51,7 +51,7 @@ export async function buildKm306Pptx(points, { PptxGenJS, title = "Dokumentasi S
   const logos = {};
   for (const [key, url] of Object.entries(LOGO_DATA)) logos[key] = await loader(url);
 
-  // Kotak grid 3 x 2 sama dengan .grid di km306.js: jarak kolom 3 mm, jarak baris 1 mm, keterangan 10pt di bawah foto.
+  // Kotak grid 3 x 2 sama dengan km306-pdf.js: jarak kolom 3 mm, jarak baris 1 mm, keterangan 10pt di bawah foto.
   const gx = pct(0.0129, W), gy = pct(0.153, H), gw = pct(0.9728, W), gh = pct(0.756, H);
   const gap = 3 / 25.4, rowGap = 1 / 25.4, capH = 0.25;
   const cellW = (gw - 2 * gap) / 3, cellH = (gh - rowGap) / 2;
