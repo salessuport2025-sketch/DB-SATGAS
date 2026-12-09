@@ -2,7 +2,7 @@ import {
   CATEGORIES, progressByMor, morNames, inMor, progressByCategory, normalizePoints, pageOf, completeness, searchPoints, sortPoints, pointLabel, findPoint,
   spbuUrl, spbuFromSearch, findSpbu, driveFullUrl, mainPhoto, canTakeMapFocus, mapKeyAction, inKategori,
 } from "./core.js";
-import { buildKm306Html } from "./km306.js";
+import { buildKm306Pdf } from "./km306-pdf.js";
 import { buildKm306Pptx } from "./km306-ppt.js";
 import { openUpload, closeUpload, isUploadOpen } from "./upload.js";
 import { openLogin, closeLogin, isLoginOpen, bindLoginForm } from "./login.js";
@@ -610,21 +610,24 @@ async function exportPpt() {
   }
 }
 
-// Buka halaman KM 306 B di jendela baru lalu cetak (simpan sebagai PDF dari dialog cetak browser).
-function exportPdf() {
+// Export PDF landscape yang langsung diunduh (cover, ringkasan, satu halaman per SPBU). Foto diunduh dulu, jadi agak lama.
+async function exportPdf() {
   const all = $("pdf-all").checked;
   const picks = all ? state.points : state.points.filter((_, i) => state.pdfPick.has(i));
   if (!picks.length) return setPdfMsg("Pilih minimal satu SPBU, atau centang ALL.");
-  const w = window.open("", "_blank");
-  if (!w) return setPdfMsg("Pop-up diblokir. Izinkan pop-up untuk situs ini, lalu coba lagi.");
-  w.document.open();
+  if (!window.jspdf) return setPdfMsg("Pustaka PDF belum termuat. Muat ulang halaman, lalu coba lagi.");
   const title = exportTitle(picks, all);
-  w.document.write(buildKm306Html(picks, { title }));
-  w.document.close();
-  // Cetak setelah semua gambar selesai dimuat (atau setelah batas waktu).
-  const imgs = [...w.document.images].filter((img) => !img.complete);
-  const waits = imgs.map((img) => new Promise((done) => { img.onload = done; img.onerror = done; }));
-  Promise.race([Promise.all(waits), new Promise((done) => setTimeout(done, 8000))]).then(() => w.print());
+  $("pdf-go").disabled = true;
+  setPdfMsg("Membuat PDF, mohon tunggu…");
+  try {
+    const doc = await buildKm306Pdf(picks, { jsPDF: window.jspdf.jsPDF, title });
+    doc.save(`${title}.pdf`);
+    setPdfMsg("");
+  } catch (err) {
+    setPdfMsg(`Gagal membuat PDF: ${err.message}`);
+  } finally {
+    $("pdf-go").disabled = false;
+  }
 }
 
 $("pdf-open").addEventListener("click", openPdf);
