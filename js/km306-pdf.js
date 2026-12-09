@@ -37,26 +37,21 @@ function header(doc, title) {
   doc.text(title, W / 2, 0.027 * H + 7, { align: "center" });
 }
 
-// Judul laporan dibuat otomatis; subjudul memuat cakupan (nama SPBU atau "Semua SPBU"), jumlah, dan tanggal cetak.
-const COVER_TITLE = ["LAPORAN DOKUMENTASI SATGAS", "NATARU 2026/2027"];
-
-// Cover bergaya benchmark: latar malam, judul putih tebal, logo di pita putih atas, pita merah di bawah.
-function cover(doc, { scope, count, date }) {
+// Cover: gambar latar, logo di pita putih atas kiri-kanan, judul di panel merah kiri bawah, pita merah di bawah.
+function cover(doc, { scope, date }) {
   doc.addImage(COVER_BG, 0, 0, W, H);
   doc.setFillColor(255, 255, 255); doc.rect(0, 0, W, 24, "F");
   placeLogo(doc, "headerLeft", 10, 5, 0.2207 * W);
   placeLogo(doc, "headerRight", W - 80, 5, 0.2 * W);
-  doc.setFont("helvetica", "bold"); doc.setFontSize(38); doc.setTextColor(255, 255, 255);
-  doc.text(COVER_TITLE[0], W / 2, 0.5 * H, { align: "center" });
-  doc.text(COVER_TITLE[1], W / 2, 0.5 * H + 16, { align: "center" });
-  doc.setFont("helvetica", "normal"); doc.setFontSize(16);
-  doc.text(scope, W / 2, 0.5 * H + 32, { align: "center" });
-  doc.setFontSize(12);
-  doc.text(`${count} SPBU  ·  Dicetak ${date}`, W / 2, 0.5 * H + 42, { align: "center" });
-  doc.setFillColor(...RED); doc.rect(0, H - 14, W, 14, "F");
+  doc.setFillColor(...RED); doc.rect(10, 0.56 * H, 150, 52, "F");
+  doc.setFont("helvetica", "bold"); doc.setFontSize(30); doc.setTextColor(255, 255, 255);
+  doc.text("Dokumentasi Satgas", 18, 0.56 * H + 17);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(15);
+  doc.text(`Area: ${scope}`, 18, 0.56 * H + 31);
+  doc.text(`Tanggal: ${date}`, 18, 0.56 * H + 42);
+  doc.setFillColor(...RED); doc.rect(0, H - 10, W, 10, "F");
   doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(255, 255, 255);
-  doc.text("www.pertaminaretail.com", 10, H - 5.5);
-  placeLogo(doc, "callCenter", W - 22, H - 13, 0.0396 * W);
+  doc.text("www.pertaminaretail.com", 10, H - 4);
 }
 
 function summary(doc, points) {
@@ -124,7 +119,7 @@ export async function buildKm306Pdf(points, { jsPDF, title = "Dokumentasi SPBU",
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: [W, H] });
   doc.setProperties({ title });
   const date = now.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
-  cover(doc, { scope, count: points.length, date });
+  cover(doc, { scope, date });
   doc.addPage(); summary(doc, points);
   for (const p of points) { doc.addPage(); await spbuPage(doc, p, loader); }
   return doc;
