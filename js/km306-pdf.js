@@ -112,10 +112,15 @@ async function spbuPage(doc, p, loader) {
   footer(doc);
 }
 
+// Nama file dan judul PDF: "Dokumentasi Satgas 2026-2027 - <tanggal>" (tanpa "/" karena tidak boleh dipakai di nama file).
+export function pdfName(now = new Date()) {
+  return `Dokumentasi Satgas 2026-2027 - ${now.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}`;
+}
+
 // Satu dokumen PDF: cover, ringkasan, lalu satu halaman per SPBU. Mengembalikan dokumen jsPDF (belum diunduh).
-export async function buildKm306Pdf(points, { jsPDF, title = "Dokumentasi SPBU", loader = loadImage, now = new Date() } = {}) {
+export async function buildKm306Pdf(points, { jsPDF, loader = loadImage, now = new Date() } = {}) {
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: [W, H] });
-  doc.setProperties({ title });
+  doc.setProperties({ title: pdfName(now) });
   const date = now.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
   cover(doc, { date });
   doc.addPage(); summary(doc, points);

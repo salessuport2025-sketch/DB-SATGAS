@@ -2,7 +2,7 @@ import {
   CATEGORIES, progressByMor, morNames, inMor, progressByCategory, normalizePoints, pageOf, completeness, searchPoints, sortPoints, pointLabel, findPoint,
   spbuUrl, spbuFromSearch, findSpbu, driveFullUrl, mainPhoto, canTakeMapFocus, mapKeyAction, inKategori,
 } from "./core.js";
-import { buildKm306Pdf } from "./km306-pdf.js";
+import { buildKm306Pdf, pdfName } from "./km306-pdf.js";
 import { buildKm306Pptx } from "./km306-ppt.js";
 import { openUpload, closeUpload, isUploadOpen } from "./upload.js";
 import { openLogin, closeLogin, isLoginOpen, bindLoginForm } from "./login.js";
@@ -616,12 +616,11 @@ async function exportPdf() {
   const picks = all ? state.points : state.points.filter((_, i) => state.pdfPick.has(i));
   if (!picks.length) return setPdfMsg("Pilih minimal satu SPBU, atau centang ALL.");
   if (!window.jspdf) return setPdfMsg("Pustaka PDF belum termuat. Muat ulang halaman, lalu coba lagi.");
-  const title = exportTitle(picks, all);
   $("pdf-go").disabled = true;
   setPdfMsg("Membuat PDF, mohon tunggu…");
   try {
-    const doc = await buildKm306Pdf(picks, { jsPDF: window.jspdf.jsPDF, title });
-    doc.save(`${title}.pdf`);
+    const doc = await buildKm306Pdf(picks, { jsPDF: window.jspdf.jsPDF });
+    doc.save(`${pdfName()}.pdf`);
     setPdfMsg("");
   } catch (err) {
     setPdfMsg(`Gagal membuat PDF: ${err.message}`);

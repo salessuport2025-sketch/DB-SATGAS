@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildKm306Pdf, summaryStats } from "../js/km306-pdf.js";
+import { buildKm306Pdf, summaryStats, pdfName } from "../js/km306-pdf.js";
 import { CATEGORIES } from "../js/core.js";
 
 // Pengganti jsPDF: mencatat halaman, teks, gambar dan tautan, tanpa membuat file.
@@ -39,4 +39,9 @@ test("foto gagal atau format tidak didukung jadi teks, dan foto gagal diberi tau
   const doc = await buildKm306Pdf([p], { jsPDF: FakePdf, loader });
   assert.equal(doc.texts.filter((t) => t.startsWith("Foto gagal")).length, 2);
   assert.deepEqual(doc.links, ["https://gagal.test/x.jpg", "https://webp.test/y.webp"]);
+});
+
+test("nama file PDF: Dokumentasi Satgas 2026-2027 dengan tanggal, tanpa garis miring", () => {
+  assert.equal(pdfName(new Date(2026, 11, 9)), "Dokumentasi Satgas 2026-2027 - 9 Desember 2026");
+  assert.ok(!pdfName().includes("/"));
 });
