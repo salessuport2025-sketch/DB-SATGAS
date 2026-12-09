@@ -639,6 +639,11 @@ $("pdf-pick-visible").addEventListener("click", () => {
   pdfVisible().forEach(({ i }) => state.pdfPick.add(i));
   renderPdfList();
 });
+$("pdf-pick-clear").addEventListener("click", () => {
+  state.pdfPick.clear();
+  $("pdf-all").checked = false;
+  renderPdfList();
+});
 
 // ---------- Lightbox ----------
 function openLb(i) {
