@@ -620,7 +620,7 @@ async function exportPdf() {
   $("pdf-go").disabled = true;
   setPdfMsg("Membuat PDF, mohon tunggu…");
   try {
-    const doc = await buildKm306Pdf(picks, { jsPDF: window.jspdf.jsPDF, title, scope: all ? "Semua SPBU" : title });
+    const doc = await buildKm306Pdf(picks, { jsPDF: window.jspdf.jsPDF, title });
     doc.save(`${title}.pdf`);
     setPdfMsg("");
   } catch (err) {
