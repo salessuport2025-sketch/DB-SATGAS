@@ -182,4 +182,6 @@ test("inKategori: kosong semua lolos, kategori hanya lolos kalau sudah ada foto"
   assert.equal(inKategori(p, "modular"), true);
   assert.equal(inKategori(p, "tenda"), false);
   assert.equal(inKategori({}, "modular"), false);
+  assert.equal(inKategori(p, "tenda", true), true);
+  assert.equal(inKategori(p, "modular", true), false);
 });

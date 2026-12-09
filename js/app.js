@@ -24,7 +24,7 @@ const state = {
   point: null,            // SPBU yang kartunya terbuka
   selected: null,         // SPBU yang disorot di peta dan rekap
   lb: 0, list: [],
-  query: "", kat: "", recapPage: 1, recapSize: 25,
+  query: "", kat: "", katBelum: false, recapPage: 1, recapSize: 25,
 };
 
 const hasCoords = (p) => p.lat !== null && p.lng !== null;
@@ -353,7 +353,7 @@ function recapItem(p, no) {
 }
 
 function renderRecap() {
-  const found = searchPoints(state.sorted, state.query).filter((p) => inMor(p, state.mor) && inKategori(p, state.kat));
+  const found = searchPoints(state.sorted, state.query).filter((p) => inMor(p, state.mor) && inKategori(p, state.kat, state.katBelum));
   const { items, page, pages } = pageOf(found, state.recapPage, state.recapSize);
   state.recapPage = page;
 
@@ -711,6 +711,7 @@ async function loadPoints() {
 $("search").addEventListener("input", (e) => { state.query = e.target.value; state.recapPage = 1; renderRecap(); });
 $("tsize").addEventListener("change", (e) => { state.recapSize = Number(e.target.value); state.recapPage = 1; renderRecap(); });
 $("kat").addEventListener("change", (e) => { state.kat = e.target.value; state.recapPage = 1; renderRecap(); });
+$("kat-status").addEventListener("change", (e) => { state.katBelum = e.target.value === "belum"; state.recapPage = 1; renderRecap(); });
 $("tprev").addEventListener("click", () => { state.recapPage--; renderRecap(); });
 $("tnext").addEventListener("click", () => { state.recapPage++; renderRecap(); });
 
