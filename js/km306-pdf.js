@@ -37,21 +37,19 @@ function header(doc, title) {
   doc.text(title, W / 2, 0.027 * H + 7, { align: "center" });
 }
 
-// Cover: gambar latar, logo di pita putih atas kiri-kanan, judul di panel merah kiri bawah, pita merah di bawah.
+// Cover: header dan footer sama dengan halaman isi; gambar latar mengisi area di antaranya tanpa celah.
+const COVER_TOP = 23.5, COVER_BOTTOM = 0.918 * H;
 function cover(doc, { scope, date }) {
-  doc.addImage(COVER_BG, 0, 0, W, H);
-  doc.setFillColor(255, 255, 255); doc.rect(0, 0, W, 24, "F");
-  placeLogo(doc, "headerLeft", 10, 5, 0.2207 * W);
-  placeLogo(doc, "headerRight", W - 80, 5, 0.2 * W);
-  doc.setFillColor(...RED); doc.rect(10, 0.56 * H, 150, 52, "F");
+  doc.addImage(COVER_BG, 0, COVER_TOP, W, COVER_BOTTOM - COVER_TOP);
+  placeLogo(doc, "headerLeft", 0, 0, 0.2207 * W);
+  placeLogo(doc, "headerRight", 0.7704 * W, -0.008 * H, 0.2295 * W);
+  doc.setFillColor(...RED); doc.rect(0.0129 * W, 0.5 * H, 150, 50, "F");
   doc.setFont("helvetica", "bold"); doc.setFontSize(30); doc.setTextColor(255, 255, 255);
-  doc.text("Dokumentasi Satgas", 18, 0.56 * H + 17);
+  doc.text("Dokumentasi Satgas", 0.0129 * W + 8, 0.5 * H + 17);
   doc.setFont("helvetica", "normal"); doc.setFontSize(15);
-  doc.text(`Area: ${scope}`, 18, 0.56 * H + 31);
-  doc.text(`Tanggal: ${date}`, 18, 0.56 * H + 42);
-  doc.setFillColor(...RED); doc.rect(0, H - 10, W, 10, "F");
-  doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(255, 255, 255);
-  doc.text("www.pertaminaretail.com", 10, H - 4);
+  doc.text(`Area: ${scope}`, 0.0129 * W + 8, 0.5 * H + 31);
+  doc.text(`Tanggal: ${date}`, 0.0129 * W + 8, 0.5 * H + 42);
+  footer(doc);
 }
 
 function summary(doc, points) {
