@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { morNames, inMor, progressByCategory, progressByMor, normalizePoints, safeUrl, pageOf, completeness, hasPhotosIn, sortPoints, searchPoints, spbuUrl, spbuFromSearch, findSpbu, pointLabel, findPoint, CATEGORIES, driveFullUrl, canTakeMapFocus, mapKeyAction } from "../js/core.js";
+import { morNames, inMor, inKategori, progressByCategory, progressByMor, normalizePoints, safeUrl, pageOf, completeness, hasPhotosIn, sortPoints, searchPoints, spbuUrl, spbuFromSearch, findSpbu, pointLabel, findPoint, CATEGORIES, driveFullUrl, canTakeMapFocus, mapKeyAction } from "../js/core.js";
 
 test("safeUrl hanya menerima http dan https", () => {
   assert.equal(safeUrl("https://a.id/x.jpg"), "https://a.id/x.jpg");
@@ -174,4 +174,12 @@ test("mapKeyAction: +/- dan keypad jadi zoom, panah jadi geser", () => {
   assert.deepEqual(mapKeyAction("Subtract", "NumpadSubtract"), { zoom: -1 });
   assert.deepEqual(mapKeyAction("ArrowLeft", "ArrowLeft"), { pan: [-1, 0] });
   assert.deepEqual(mapKeyAction("a", "KeyA"), null);
+});
+
+test("inKategori: kosong semua lolos, kategori hanya lolos kalau sudah ada foto", () => {
+  const p = { areas: { modular: ["https://x/1.jpg"], tenda: [] } };
+  assert.equal(inKategori(p, ""), true);
+  assert.equal(inKategori(p, "modular"), true);
+  assert.equal(inKategori(p, "tenda"), false);
+  assert.equal(inKategori({}, "modular"), false);
 });

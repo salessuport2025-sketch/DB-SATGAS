@@ -114,6 +114,11 @@ export function inMor(p, mor) {
   return !mor || (p.mor || "").trim() === mor;
 }
 
+// Titik sudah punya minimal satu foto di kategori ini? Kosong berarti semua kategori.
+export function inKategori(p, kat) {
+  return !kat || (p.areas?.[kat]?.length ?? 0) > 0;
+}
+
 // Progress per kategori untuk himpunan titik (mis. satu MOR atau semua).
 export function progressByCategory(points) {
   return CATEGORIES.map(([key, label]) => {
