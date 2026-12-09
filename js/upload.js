@@ -112,6 +112,12 @@ function catView() {
       addFiles(files);
     });
     label.append(input);
+    // Sebelum kamera dibuka, tampil isyarat singkat: miringkan HP (sekitar 2 detik).
+    label.addEventListener("click", (e) => {
+      if (e.target === input || full) return;
+      e.preventDefault();
+      rotateHint(() => input.click());
+    });
   }
 
   const thumbs = st.draft.map((photo, i) => {
@@ -357,4 +363,10 @@ function uploaderId() {
   } catch {
     return "anon-" + Math.random().toString(36).slice(2); // localStorage diblokir: ID baru tiap buka
   }
+}
+
+function rotateHint(done) {
+  const hint = el("div", { className: "rotate-hint" }, el("div", { className: "rh-phone" }), el("p", { textContent: "Miringkan HP" }));
+  document.body.append(hint);
+  setTimeout(() => { hint.remove(); done(); }, 2000);
 }

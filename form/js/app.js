@@ -147,12 +147,6 @@ function slotCard(s) {
       input.value = '';
       addFiles(s.key, files);
     });
-    // Sebelum kamera dibuka, tampil isyarat singkat: miringkan HP (animasi sekitar 2 detik).
-    if (capture) label.addEventListener('click', (e) => {
-      if (e.target === input || input.disabled) return;
-      e.preventDefault();
-      rotateHint(() => input.click());
-    });
     label.append(input);
     return label;
   };
@@ -528,15 +522,3 @@ function mineItem(it) {
 renderCards();
 applyPreset();
 loadLocations().catch((e) => setMsg('loc-msg', 'Daftar lokasi gagal dimuat (' + e.message + '). Muat ulang halaman.', true));
-
-function rotateHint(done) {
-  const o = document.createElement('div');
-  o.className = 'rotate-hint';
-  const phone = document.createElement('div');
-  phone.className = 'rh-phone';
-  const txt = document.createElement('p');
-  txt.textContent = 'Miringkan HP';
-  o.append(phone, txt);
-  document.body.append(o);
-  setTimeout(() => { o.remove(); done(); }, 2000);
-}
