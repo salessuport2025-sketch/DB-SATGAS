@@ -467,3 +467,13 @@ td.empty { text-align: center; color: var(--ink-muted); padding: 24px 12px; curs
 .mor-table tbody tr:hover, .mor-table tbody tr.is-active { background: var(--hover, #eef5fb); }
 .mor-table .mor-bar { width: 140px; }
 @media (max-width: 640px) { .mor-hero { flex-direction: column; text-align: center; } }
+
+.rotate-hint { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; align-content: center; gap: 16px; background: rgba(0,0,0,.6); color: #fff; font: inherit; }
+.rh-phone { width: 56px; height: 96px; border: 4px solid #fff; border-radius: 12px; animation: rh-tilt 2s ease-in-out both; }
+.rotate-hint p { margin: 0; font-weight: 600; }
+@keyframes rh-tilt {
+  0%, 15% { transform: rotate(0deg); }
+  30%, 45% { transform: rotate(90deg); }
+  60%, 75% { transform: rotate(0deg); }
+  90%, 100% { transform: rotate(90deg); }
+}
