@@ -114,9 +114,10 @@ export function inMor(p, mor) {
   return !mor || (p.mor || "").trim() === mor;
 }
 
-// Titik sudah punya minimal satu foto di kategori ini? Kosong berarti semua kategori.
-export function inKategori(p, kat) {
-  return !kat || (p.areas?.[kat]?.length ?? 0) > 0;
+// Titik sudah punya minimal satu foto di kategori ini (atau belum, bila belum=true). Kosong berarti semua kategori.
+export function inKategori(p, kat, belum = false) {
+  if (!kat) return true;
+  return ((p.areas?.[kat]?.length ?? 0) > 0) !== belum;
 }
 
 // Progress per kategori untuk himpunan titik (mis. satu MOR atau semua).
