@@ -106,14 +106,21 @@
           <span class="sr-only">Saring SPBU</span>
           <input id="search" type="search" placeholder="Saring modular atau titik…" autocomplete="off">
         </label>
-        <select id="kat" aria-label="Filter kategori" title="Hanya SPBU yang sudah ada foto di kategori ini">
-          <option value="">Semua kategori</option>
-          <option value="pra_ops">Pra Ops</option><option value="modular">Modular</option>
-          <option value="tenda">Tenda Kemasan</option><option value="istirahat">Tempat Istirahat</option>
-          <option value="branding">Branding &amp; Signed</option><option value="equipment">Equipment Pendukung</option>
-        </select>
-        <select id="kat-status" aria-label="Status kategori" title="Status foto di kategori yang dipilih">
-          <option value="sudah">Sudah ada foto</option><option value="belum">Belum ada foto</option>
+        <details id="kat-box" class="kat-box">
+          <summary id="kat-sum">Semua kategori</summary>
+          <div class="kat-list" role="group" aria-label="Pilih kategori">
+            <label><input type="checkbox" name="kat" value="pra_ops"> Pra Ops</label>
+            <label><input type="checkbox" name="kat" value="modular"> Modular</label>
+            <label><input type="checkbox" name="kat" value="tenda"> Tenda Kemasan</label>
+            <label><input type="checkbox" name="kat" value="istirahat"> Tempat Istirahat</label>
+            <label><input type="checkbox" name="kat" value="branding"> Branding &amp; Signed</label>
+            <label><input type="checkbox" name="kat" value="equipment"> Equipment Pendukung</label>
+          </div>
+        </details>
+        <select id="kat-status" aria-label="Status foto" title="Status foto di kategori yang dipilih">
+          <option value="">Semua status</option>
+          <option value="sudah">Sudah ada foto</option>
+          <option value="belum">Belum ada foto</option>
         </select>
         <label class="field-inline">Tampil
           <select id="tsize" aria-label="Jumlah SPBU per halaman">
