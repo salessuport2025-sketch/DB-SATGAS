@@ -39,7 +39,7 @@ function header(doc, title) {
 
 // Cover: header dan footer sama dengan halaman isi; gambar latar mengisi area di antaranya tanpa celah.
 const COVER_TOP = 23.5, COVER_BOTTOM = 0.918 * H;
-function cover(doc, { count, date }) {
+function cover(doc, { date }) {
   doc.addImage(COVER_BG, 0, COVER_TOP, W, COVER_BOTTOM - COVER_TOP);
   placeLogo(doc, "headerLeft", 0, 0, 0.2207 * W);
   placeLogo(doc, "headerRight", 0.7704 * W, -0.008 * H, 0.2295 * W);
@@ -48,7 +48,7 @@ function cover(doc, { count, date }) {
   doc.text("Dokumentasi Satgas", 0.0129 * W + 8, 0.5 * H + 17);
   doc.setFont("helvetica", "normal"); doc.setFontSize(15);
   doc.text("Natal & Tahun Baru 2026/2027", 0.0129 * W + 8, 0.5 * H + 31);
-  doc.text(`Cakupan: ${count} SPBU  ·  Tanggal: ${date}`, 0.0129 * W + 8, 0.5 * H + 42);
+  doc.text(`Tanggal: ${date}`, 0.0129 * W + 8, 0.5 * H + 42);
   footer(doc);
 }
 
@@ -117,7 +117,7 @@ export async function buildKm306Pdf(points, { jsPDF, title = "Dokumentasi SPBU",
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: [W, H] });
   doc.setProperties({ title });
   const date = now.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
-  cover(doc, { count: points.length, date });
+  cover(doc, { date });
   doc.addPage(); summary(doc, points);
   for (const p of points) { doc.addPage(); await spbuPage(doc, p, loader); }
   return doc;
