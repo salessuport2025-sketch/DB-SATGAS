@@ -106,20 +106,20 @@
           <span class="sr-only">Saring SPBU</span>
           <input id="search" type="search" placeholder="Saring modular atau titik…" autocomplete="off">
         </label>
-        <details id="kat-box" class="kat-box">
-          <summary id="kat-sum">Semua kategori</summary>
+        <details class="kat-box">
+          <summary class="kat-sum">Semua kategori</summary>
           <div class="kat-list" role="group" aria-label="Pilih kategori">
-            <label><input type="checkbox" id="kat-all" checked> Semua</label>
+            <label><input type="checkbox" class="kat-all" checked> Semua</label>
             <label><input type="checkbox" name="kat" value="pra_ops" checked> Pra Ops</label>
             <label><input type="checkbox" name="kat" value="modular" checked> Modular</label>
             <label><input type="checkbox" name="kat" value="tenda" checked> Tenda Kemasan</label>
             <label><input type="checkbox" name="kat" value="istirahat" checked> Tempat Istirahat</label>
             <label><input type="checkbox" name="kat" value="branding" checked> Branding &amp; Signed</label>
             <label><input type="checkbox" name="kat" value="equipment" checked> Equipment Pendukung</label>
-            <button type="button" id="kat-reset">Hapus filter</button>
+            <button type="button" class="kat-reset">Hapus filter</button>
           </div>
         </details>
-        <select id="kat-status" aria-label="Status foto" title="Status foto di kategori yang dipilih">
+        <select class="kat-status" aria-label="Status foto" title="Status foto di kategori yang dipilih">
           <option value="">Semua status</option>
           <option value="sudah">Sudah ada foto</option>
           <option value="belum">Belum ada foto</option>
@@ -199,6 +199,24 @@
           <option value="belum">Belum lengkap</option>
         </select>
       </label>
+      <details class="kat-box">
+        <summary class="kat-sum">Semua kategori</summary>
+        <div class="kat-list" role="group" aria-label="Pilih kategori">
+          <label><input type="checkbox" class="kat-all" checked> Semua</label>
+          <label><input type="checkbox" name="kat" value="pra_ops" checked> Pra Ops</label>
+          <label><input type="checkbox" name="kat" value="modular" checked> Modular</label>
+          <label><input type="checkbox" name="kat" value="tenda" checked> Tenda Kemasan</label>
+          <label><input type="checkbox" name="kat" value="istirahat" checked> Tempat Istirahat</label>
+          <label><input type="checkbox" name="kat" value="branding" checked> Branding &amp; Signed</label>
+          <label><input type="checkbox" name="kat" value="equipment" checked> Equipment Pendukung</label>
+          <button type="button" class="kat-reset">Hapus filter</button>
+        </div>
+      </details>
+      <select class="kat-status" aria-label="Status foto" title="Status foto di kategori yang dipilih">
+        <option value="">Semua status</option>
+        <option value="sudah">Sudah ada foto</option>
+        <option value="belum">Belum ada foto</option>
+      </select>
       <button id="pdf-pick-visible" class="ghost" type="button">Pilih semua yang tampil</button>
       <label class="field-inline"><input id="pdf-all" type="checkbox"> ALL (semua SPBU)</label>
     </div>
