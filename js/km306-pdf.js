@@ -2,6 +2,7 @@
 // Tata letak dan posisi (mm) sama dengan km306-ppt.js. Pustaka jsPDF dimuat di index.html.
 import { CATEGORIES, mainPhoto, completeness, progressByCategory } from "./core.js";
 import { LOGO_DATA } from "./km306-logos.js";
+import { COVER_BG } from "./km306-cover-bg.js";
 import { loadImage, fitBox } from "./km306-ppt.js";
 
 // Ukuran halaman sama dengan template Dokumentasi Satgas (297 x 167.06 mm).
@@ -37,22 +38,25 @@ function header(doc, title) {
 }
 
 // Judul laporan dibuat otomatis; subjudul memuat cakupan (nama SPBU atau "Semua SPBU"), jumlah, dan tanggal cetak.
-const COVER_TITLE = ["LAPORAN DOKUMENTASI SATGAS", "NARU 2026/2027"];
+const COVER_TITLE = ["LAPORAN DOKUMENTASI SATGAS", "NATARU 2026/2027"];
 
+// Cover bergaya benchmark: latar malam, judul putih tebal, logo di pita putih atas, pita merah di bawah.
 function cover(doc, { scope, count, date }) {
-  doc.setFillColor(...RED); doc.rect(0, 0, 14, H, "F");
-  placeLogo(doc, "headerLeft", 30, 14, 0.2207 * W);
-  placeLogo(doc, "headerRight", 0.7704 * W, 14, 0.2 * W);
-  doc.setFont("helvetica", "bold"); doc.setFontSize(34); doc.setTextColor(...INK);
-  doc.text(COVER_TITLE[0], 30, 0.44 * H);
-  doc.setTextColor(...RED);
-  doc.text(COVER_TITLE[1], 30, 0.44 * H + 14);
-  doc.setFillColor(...RED); doc.rect(30, 0.44 * H + 22, 60, 1.2, "F");
-  doc.setFont("helvetica", "normal"); doc.setFontSize(16); doc.setTextColor(...INK);
-  doc.text(scope, 30, 0.44 * H + 34);
-  doc.setFontSize(12); doc.setTextColor(...GREY);
-  doc.text(`${count} SPBU  ·  Dicetak ${date}`, 30, 0.44 * H + 44);
-  footer(doc);
+  doc.addImage(COVER_BG, 0, 0, W, H);
+  doc.setFillColor(255, 255, 255); doc.rect(0, 0, W, 24, "F");
+  placeLogo(doc, "headerLeft", 10, 5, 0.2207 * W);
+  placeLogo(doc, "headerRight", W - 80, 5, 0.2 * W);
+  doc.setFont("helvetica", "bold"); doc.setFontSize(38); doc.setTextColor(255, 255, 255);
+  doc.text(COVER_TITLE[0], W / 2, 0.5 * H, { align: "center" });
+  doc.text(COVER_TITLE[1], W / 2, 0.5 * H + 16, { align: "center" });
+  doc.setFont("helvetica", "normal"); doc.setFontSize(16);
+  doc.text(scope, W / 2, 0.5 * H + 32, { align: "center" });
+  doc.setFontSize(12);
+  doc.text(`${count} SPBU  ·  Dicetak ${date}`, W / 2, 0.5 * H + 42, { align: "center" });
+  doc.setFillColor(...RED); doc.rect(0, H - 14, W, 14, "F");
+  doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(255, 255, 255);
+  doc.text("www.pertaminaretail.com", 10, H - 5.5);
+  placeLogo(doc, "callCenter", W - 22, H - 13, 0.0396 * W);
 }
 
 function summary(doc, points) {
