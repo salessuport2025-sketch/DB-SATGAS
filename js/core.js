@@ -97,10 +97,9 @@ export function pageOf(items, page, size = PAGE_SIZE) {
 
 // Kelengkapan titik = berapa kategori sudah punya minimal satu foto.
 // level: none (0 kategori), full (semua kategori), partial (sebagian).
-export function completeness(p, kats = []) {
-  const list = katList(kats);
-  const total = list.length;
-  const filled = list.filter((key) => (p.areas?.[key]?.length ?? 0) > 0).length;
+export function completeness(p, kats = CATEGORIES.map(([key]) => key)) {
+  const total = kats.length;
+  const filled = kats.filter((key) => (p.areas?.[key]?.length ?? 0) > 0).length;
   const level = filled === 0 ? "none" : filled === total ? "full" : "partial";
   return { filled, total, level };
 }
@@ -115,14 +114,10 @@ export function inMor(p, mor) {
   return !mor || (p.mor || "").trim() === mor;
 }
 
-// Kategori yang dipakai filter. Kosong berarti semua kategori.
-export function katList(kats) {
-  return kats?.length ? kats : CATEGORIES.map(([key]) => key);
-}
-
-// Filter rekap. status "sudah" = ada foto di minimal satu kategori terpilih, "belum" = tidak ada sama sekali, "" = semua.
+// Filter rekap. Tanpa kategori terpilih tidak ada yang lolos. status "sudah" = ada foto di minimal satu kategori terpilih, "belum" = tidak ada sama sekali, "" = semua.
 export function inKategori(p, kats, status = "") {
-  const filled = katList(kats).filter((k) => (p.areas?.[k]?.length ?? 0) > 0).length;
+  if (!kats.length) return false;
+  const filled = kats.filter((k) => (p.areas?.[k]?.length ?? 0) > 0).length;
   if (status === "sudah") return filled > 0;
   if (status === "belum") return filled === 0;
   return true;
