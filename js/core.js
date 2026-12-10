@@ -96,11 +96,23 @@ export function pageOf(items, page, size = PAGE_SIZE) {
   return { items: items.slice(start, start + size), page: current, pages };
 }
 
-// Kelengkapan titik = berapa kategori sudah punya minimal satu foto.
+// Otomatis selesai dari WS: Modular dengan Jumlah Modular 0 dianggap selesai, dan Tenda Kemasan dengan Jumlah Tenda 0 juga.
+export function autoDone(p, key) {
+  if (key === "modular") return p.jumlahModular === 0;
+  if (key === "tenda") return p.jumlahTenda === 0;
+  return false;
+}
+
+// Kategori terisi = ada foto, atau selesai otomatis dari WS.
+export function isFilled(p, key) {
+  return (p.areas?.[key]?.length ?? 0) > 0 || autoDone(p, key);
+}
+
+// Kelengkapan titik = berapa kategori sudah terisi (foto atau otomatis selesai).
 // level: none (0 kategori), full (semua kategori), partial (sebagian).
 export function completeness(p, kats = CATEGORIES.map(([key]) => key)) {
   const total = kats.length;
-  const filled = kats.filter((key) => (p.areas?.[key]?.length ?? 0) > 0).length;
+  const filled = kats.filter((key) => isFilled(p, key)).length;
   const level = filled === 0 ? "none" : filled === total ? "full" : "partial";
   return { filled, total, level };
 }
@@ -118,7 +130,7 @@ export function inMor(p, mor) {
 // Filter rekap. Tanpa kategori terpilih tidak ada yang lolos. status "sudah" = ada foto di minimal satu kategori terpilih, "belum" = tidak ada sama sekali, "" = semua.
 export function inKategori(p, kats, status = "") {
   if (!kats.length) return false;
-  const filled = kats.filter((k) => (p.areas?.[k]?.length ?? 0) > 0).length;
+  const filled = kats.filter((k) => isFilled(p, k)).length;
   if (status === "sudah") return filled > 0;
   if (status === "belum") return filled === 0;
   return true;
@@ -127,7 +139,7 @@ export function inKategori(p, kats, status = "") {
 // Progress per kategori untuk himpunan titik (mis. satu MOR atau semua).
 export function progressByCategory(points) {
   return CATEGORIES.map(([key, label]) => {
-    const filled = points.filter((p) => (p.areas?.[key]?.length ?? 0) > 0).length;
+    const filled = points.filter((p) => isFilled(p, key)).length;
     const photos = points.reduce((n, p) => n + (p.areas?.[key]?.length ?? 0), 0);
     const target = points.length;
     return { key, label, filled, target, photos, pct: target ? Math.round((filled / target) * 100) : 0 };
@@ -148,7 +160,7 @@ export function progressByMor(points) {
     g.titik += 1;
     for (const [k] of CATEGORIES) {
       const n = p.areas?.[k]?.length ?? 0;
-      if (n > 0) {
+      if (isFilled(p, k)) {
         g.filled += 1;
         g.perCat[k] += 1;
       }
