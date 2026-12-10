@@ -1,6 +1,6 @@
 import {
   CATEGORIES, progressByMor, morNames, inMor, progressByCategory, normalizePoints, pageOf, completeness, searchPoints, sortPoints, pointLabel, findPoint,
-  spbuUrl, spbuFromSearch, findSpbu, driveFullUrl, mainPhoto, canTakeMapFocus, mapKeyAction, inKategori,
+  spbuUrl, spbuFromSearch, findSpbu, driveFullUrl, mainPhoto, galleryCards, canTakeMapFocus, mapKeyAction, inKategori,
 } from "./core.js";
 import { buildKm306Pdf, pdfName } from "./km306-pdf.js";
 import { buildKm306Pptx } from "./km306-ppt.js";
@@ -48,11 +48,10 @@ function el(tag, props = {}, ...kids) {
 function infoLines(p) {
   const text = (v) => (v ? String(v) : "–");
   const badge = (n) => el("span", { className: "pop-badge", textContent: n === null || n === undefined ? "–" : String(n) });
+  const pair = (k, v) => el("div", {}, el("dt", { textContent: k }), el("dd", {}, v));
   return el("dl", { className: "pop-info" },
-    el("dt", { textContent: "MOR" }), el("dd", { textContent: text(p.mor) }),
-    el("dt", { textContent: "Kategori" }), el("dd", { textContent: text(p.kategori) }),
-    el("dt", { textContent: "Modular" }), el("dd", {}, badge(p.jumlahModular)),
-    el("dt", { textContent: "Tenda" }), el("dd", {}, badge(p.jumlahTenda)));
+    pair("MOR", text(p.mor)), pair("Kategori", text(p.kategori)),
+    pair("Modular", badge(p.jumlahModular)), pair("Tenda", badge(p.jumlahTenda)));
 }
 
 // Isi popup saat lingkaran diklik: nama titik, info WS, dan "Lihat Detail" untuk membuka panel.
@@ -671,21 +670,29 @@ function closeLb() {
 
 // ---------- Galeri foto ----------
 // Satu kartu = foto utama satu kategori di satu titik. Slider 2..10 = kebalikan jumlah kolom (kanan = kartu lebih besar).
+// Filter kategori dan MOR disimpan sebagai daftar yang TIDAK dicentang, supaya MOR baru otomatis tampil.
 let galItems = [];
+const galOffCats = new Set();
+const galOffMors = new Set();
 const defaultGalCols = () => (innerWidth >= 900 ? 6 : innerWidth >= 600 ? 4 : 3);
 function setGalCols(cols) {
   $("gal-grid").style.setProperty("--cols", cols);
   $("gal-val").textContent = `${cols} kolom`;
 }
+function renderGaleriFilters() {
+  const mors = [...new Set(state.points.map((p) => p.mor || ""))]
+    .sort((a, b) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b, "id")));
+  const box = (id, items, off) => $(id).replaceChildren(...items.map(([value, label]) => el("label", {},
+    el("input", { type: "checkbox", value, checked: !off.has(value) }), ` ${label}`)));
+  box("gal-cats", CATEGORIES.map(([key, label]) => [key, label.split(" (")[0]]), galOffCats);
+  box("gal-mors", mors.map((m) => [m, m || "Tanpa MOR"]), galOffMors);
+}
 function renderGaleri() {
-  galItems = [];
-  for (const p of state.sorted) {
-    for (const [key, label] of CATEGORIES) {
-      const url = mainPhoto(p, key);
-      if (url) galItems.push({ url, cap: `${label.split(" (")[0]} - ${p.titik || "(tanpa nama)"}` });
-    }
-  }
+  const cats = new Set(CATEGORIES.map(([key]) => key).filter((key) => !galOffCats.has(key)));
+  const mors = new Set(state.points.map((p) => p.mor || "").filter((m) => !galOffMors.has(m)));
+  galItems = galleryCards(state.sorted, cats, mors);
   $("gal-count").textContent = state.loaded ? `${galItems.length} foto utama. Klik foto untuk memperbesar.` : "Memuat galeri…";
+  $("gal-empty").hidden = galItems.length > 0 || !state.loaded;
   $("gal-grid").replaceChildren(...galItems.map((g, i) => {
     const btn = el("button", { type: "button", className: "gal-card", role: "listitem", "aria-label": `${g.cap}. Perbesar` },
       photoImg(g.url, g.cap), el("span", { className: "gal-cap", textContent: g.cap }));
@@ -694,6 +701,12 @@ function renderGaleri() {
   }));
 }
 $("gal-size").addEventListener("input", (e) => setGalCols(12 - Number(e.target.value)));
+for (const [id, off] of [["gal-cats", galOffCats], ["gal-mors", galOffMors]]) {
+  $(id).addEventListener("change", (e) => {
+    if (e.target.checked) off.delete(e.target.value); else off.add(e.target.value);
+    renderGaleri();
+  });
+}
 {
   const cols = defaultGalCols();
   $("gal-size").value = 12 - cols;
@@ -721,6 +734,7 @@ async function loadPoints() {
     renderMorProgress();
     renderMap();
     renderRecap();
+    renderGaleriFilters();
     renderGaleri();
     renderFinderOptions();
 

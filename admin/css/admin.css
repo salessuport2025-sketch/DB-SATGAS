@@ -75,7 +75,7 @@ input, select {
 /* Tabel */
 .table-wrap {
   margin: 0 16px;
-  overflow-x: auto;
+  overflow-x: scroll;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 10px;

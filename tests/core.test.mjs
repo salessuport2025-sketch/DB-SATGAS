@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { morNames, inMor, inKategori, progressByCategory, progressByMor, normalizePoints, safeUrl, pageOf, completeness, hasPhotosIn, sortPoints, searchPoints, spbuUrl, spbuFromSearch, findSpbu, pointLabel, findPoint, CATEGORIES, driveFullUrl, canTakeMapFocus, mapKeyAction } from "../js/core.js";
+import { galleryCards, morNames, inMor, inKategori, progressByCategory, progressByMor, normalizePoints, safeUrl, pageOf, completeness, hasPhotosIn, sortPoints, searchPoints, spbuUrl, spbuFromSearch, findSpbu, pointLabel, findPoint, CATEGORIES, driveFullUrl, canTakeMapFocus, mapKeyAction } from "../js/core.js";
 
 test("safeUrl hanya menerima http dan https", () => {
   assert.equal(safeUrl("https://a.id/x.jpg"), "https://a.id/x.jpg");
@@ -188,4 +188,16 @@ test("inKategori: tanpa kategori terpilih tidak ada yang lolos; sudah = ada foto
   assert.equal(inKategori({}, ["modular"], "belum"), true);
   assert.equal(inKategori({}, ["modular"], "sudah"), false);
   assert.deepEqual(completeness(p, ["modular", "tenda"]), { filled: 1, total: 2, level: "partial" });
+});
+
+test('galleryCards hanya memberi kategori dan MOR yang dicentang, urut titik', () => {
+  const pts = [
+    { ...pt('M', 'A', { modular: [{ url: 'u1' }] }), mor: 'MOR I' },
+    { ...pt('M', 'B', { modular: [{ url: 'u2' }], tenda: [{ url: 'u3' }] }), mor: 'MOR II' },
+  ];
+  const all = new Set(CATEGORIES.map(([k]) => k));
+  assert.deepEqual(galleryCards(pts, all, new Set(['MOR I', 'MOR II'])).map((x) => x.cap), ['Modular - A', 'Modular - B', 'Tenda Kemasan - B']);
+  assert.deepEqual(galleryCards(pts, new Set(['tenda']), new Set(['MOR I', 'MOR II'])).map((x) => x.cap), ['Tenda Kemasan - B']);
+  assert.deepEqual(galleryCards(pts, all, new Set(['MOR II'])).map((x) => x.cap), ['Modular - B', 'Tenda Kemasan - B']);
+  assert.deepEqual(galleryCards(pts, all, new Set()), []);
 });

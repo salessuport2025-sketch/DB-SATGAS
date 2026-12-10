@@ -244,3 +244,17 @@ export function mapKeyAction(key, code) {
   const pan = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[key];
   return pan ? { pan } : null;
 }
+
+// Kartu galeri publik: foto utama tiap kategori (yang dicentang) di tiap titik (MOR yang dicentang). Urutan titik dipertahankan.
+export function galleryCards(points, cats, mors) {
+  const out = [];
+  for (const p of points) {
+    if (!mors.has(p.mor || "")) continue;
+    for (const [key, label] of CATEGORIES) {
+      if (!cats.has(key)) continue;
+      const url = mainPhoto(p, key);
+      if (url) out.push({ url, cap: `${label.split(" (")[0]} - ${p.titik || "(tanpa nama)"}` });
+    }
+  }
+  return out;
+}
