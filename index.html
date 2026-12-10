@@ -148,10 +148,7 @@
         <h2 id="gal-title">Galeri Foto</h2>
         <p id="gal-count" class="muted"></p>
       </div>
-      <label class="gal-size">Ukuran kartu
-        <input id="gal-size" type="range" min="2" max="10" step="1" value="6" aria-label="Ukuran kartu galeri. Geser ke kanan untuk kartu lebih besar">
-        <span id="gal-val"></span>
-      </label>
+      <span class="gal-val-wrap muted"><span id="gal-val"></span></span>
     </div>
     <div class="gal-filter">
       <fieldset class="gal-fs">
@@ -163,7 +160,10 @@
         <div id="gal-mors" class="gal-checks"></div>
       </fieldset>
     </div>
-    <div id="gal-grid" class="gal-grid" role="list" aria-label="Galeri foto utama tiap kategori"></div>
+    <div id="gal-frame" class="gal-frame">
+      <div id="gal-grid" class="gal-grid" role="list" aria-label="Galeri foto utama tiap kategori"></div>
+      <span id="gal-handle" class="gal-handle" role="slider" tabindex="0" aria-label="Ukuran kartu galeri. Seret pojok, atau pakai panah kiri kanan" aria-valuemin="2" aria-valuemax="10" aria-valuenow="6" aria-valuetext="6 kolom"></span>
+    </div>
     <p id="gal-empty" class="muted" hidden>Tidak ada foto yang cocok dengan filter.</p>
   </section>
 </main>
