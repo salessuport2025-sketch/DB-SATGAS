@@ -257,9 +257,15 @@ td.empty { text-align: center; color: var(--ink-muted); padding: 24px 12px; curs
 .gal-scroll { overflow-y: auto; scrollbar-gutter: stable; }
 .gal-handle { display: none; position: absolute; right: -9px; bottom: -9px; width: 18px; height: 18px; background: var(--blue); border: 2px solid #fff; border-radius: 4px; box-shadow: var(--shadow); cursor: nwse-resize; touch-action: none; }
 .gal-frame.is-editing .gal-handle { display: block; }
-.gal-wide { display: none; position: absolute; right: -9px; top: 50%; transform: translateY(-50%); width: 12px; height: 40px; background: var(--blue); border: 2px solid #fff; border-radius: 6px; box-shadow: var(--shadow); cursor: ew-resize; touch-action: none; }
-.gal-frame.is-editing .gal-wide { display: block; }
-.gal-wide:focus-visible { outline: 2px solid var(--blue-ink); outline-offset: 2px; }
+.gal-edge { display: none; position: absolute; background: var(--blue); border: 2px solid #fff; border-radius: 6px; box-shadow: var(--shadow); touch-action: none; }
+.gal-frame.is-editing .gal-edge { display: block; }
+.gal-edge[data-edge="r"], .gal-edge[data-edge="l"] { top: 50%; transform: translateY(-50%); width: 12px; height: 40px; cursor: ew-resize; }
+.gal-edge[data-edge="r"] { right: -9px; }
+.gal-edge[data-edge="l"] { left: -9px; }
+.gal-edge[data-edge="t"], .gal-edge[data-edge="b"] { left: 50%; transform: translateX(-50%); width: 40px; height: 12px; cursor: ns-resize; }
+.gal-edge[data-edge="t"] { top: -9px; }
+.gal-edge[data-edge="b"] { bottom: -9px; }
+.gal-edge:focus-visible { outline: 2px solid var(--blue-ink); outline-offset: 2px; }
 .gal-handle:focus-visible { outline: 2px solid var(--blue-ink); outline-offset: 2px; }
 .gal-filter { display: flex; flex-wrap: nowrap; gap: 10px; margin-bottom: 12px; }
 .gal-dd { position: relative; flex: 0 1 220px; min-width: 0; }

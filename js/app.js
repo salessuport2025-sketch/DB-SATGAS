@@ -688,8 +688,11 @@ function applyGal() {
   // Lebar bingkai dalam persen, kelipatan 10, rata tengah. Kartu menyesuaikan lebar bingkai.
   gal.w = Math.min(GAL.maxW, Math.max(GAL.minW, Math.round(gal.w / GAL.wStep) * GAL.wStep));
   $("gal-frame").style.setProperty("--gal-w", `${gal.w}%`);
-  $("gal-wide").setAttribute("aria-valuenow", String(gal.w));
-  $("gal-wide").setAttribute("aria-valuetext", `${gal.w} persen lebar`);
+  document.querySelectorAll(".gal-edge").forEach((h) => {
+    const wide = h.dataset.edge === "r" || h.dataset.edge === "l";
+    h.setAttribute("aria-valuenow", String(wide ? gal.w : gal.rows));
+    h.setAttribute("aria-valuetext", wide ? `${gal.w} persen lebar` : `${gal.rows} baris`);
+  });
   $("gal-grid").style.setProperty("--cols", gal.cols);
   const rowH = galCardW(gal.cols) * 0.75 + GAL.gap;
   $("gal-scroll").style.height = `${gal.rows * rowH - GAL.gap}px`;
@@ -768,33 +771,44 @@ function renderGaleri() {
     saveGal();
   });
 }
-// Pegangan lebar: seret tepi kanan, bingkai melebar/menyempit dua arah dari tengah (kelipatan 10%).
-{
-  const w = $("gal-wide");
+// Pegangan tepi: kanan dan kiri mengatur lebar (bingkai rata tengah, kelipatan 10%); atas dan bawah mengatur baris.
+document.querySelectorAll(".gal-edge").forEach((h) => {
+  const edge = h.dataset.edge;
+  const wide = edge === "r" || edge === "l";
   let d = null;
-  w.addEventListener("pointerdown", (e) => {
-    d = { x: e.clientX, w: gal.w, pw: $("gal-frame").parentElement.clientWidth };
-    w.setPointerCapture(e.pointerId);
+  h.addEventListener("pointerdown", (e) => {
+    d = { x: e.clientX, y: e.clientY, w: gal.w, rows: gal.rows, pw: $("gal-frame").parentElement.clientWidth, rh: galCardW(gal.cols) * 0.75 + GAL.gap };
+    h.setPointerCapture(e.pointerId);
     e.preventDefault();
   });
-  w.addEventListener("pointermove", (e) => {
+  h.addEventListener("pointermove", (e) => {
     if (!d) return;
-    gal.w = d.w + (2 * (e.clientX - d.x) / d.pw) * 100;
+    if (edge === "r") gal.w = d.w + (2 * (e.clientX - d.x) / d.pw) * 100;
+    if (edge === "l") gal.w = d.w - (2 * (e.clientX - d.x) / d.pw) * 100;
+    if (edge === "b") gal.rows = d.rows + Math.round((e.clientY - d.y) / d.rh);
+    if (edge === "t") gal.rows = d.rows - Math.round((e.clientY - d.y) / d.rh);
     applyGal();
   });
-  const endW = () => { if (d) { d = null; saveGal(); } };
-  w.addEventListener("pointerup", endW);
-  w.addEventListener("pointercancel", endW);
-  w.addEventListener("keydown", (e) => {
+  const end = () => { if (d) { d = null; saveGal(); } };
+  h.addEventListener("pointerup", end);
+  h.addEventListener("pointercancel", end);
+  h.addEventListener("keydown", (e) => {
     if (e.key === "Escape" || e.key === "Enter") { e.preventDefault(); setGalEdit(false); return; }
-    const step = { ArrowLeft: -GAL.wStep, ArrowRight: GAL.wStep }[e.key];
-    if (!step) return;
+    const k = e.key;
+    if (wide) {
+      const sign = edge === "r" ? { ArrowRight: 1, ArrowLeft: -1 } : { ArrowLeft: 1, ArrowRight: -1 };
+      if (!sign[k]) return;
+      gal.w += sign[k] * GAL.wStep;
+    } else {
+      const sign = edge === "b" ? { ArrowDown: 1, ArrowUp: -1 } : { ArrowUp: 1, ArrowDown: -1 };
+      if (!sign[k]) return;
+      gal.rows += sign[k];
+    }
     e.preventDefault();
-    gal.w += step;
     applyGal();
     saveGal();
   });
-}
+});
 applyGal();
 
 // ---------- Data ----------
