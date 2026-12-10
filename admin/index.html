@@ -94,7 +94,15 @@
       <span id="gSummary" class="muted"></span>
     </div>
     <p id="gMsg" class="error" role="alert"></p>
-    <div id="gGrid" class="g-grid"></div>
+    <div class="gal-tools"><span id="gVal" class="muted"></span><button id="gEdit" type="button" class="ghost" aria-pressed="false">Atur ukuran</button></div>
+    <div id="gFrame" class="gal-frame">
+      <div id="gScroll" class="gal-scroll"><div id="gGrid" class="g-grid" role="list"></div></div>
+      <span id="gHandle" class="gal-handle" role="slider" tabindex="0" aria-label="Ukuran galeri: seret pojok atau pakai panah" aria-valuemin="1" aria-valuemax="6" aria-valuenow="6" aria-valuetext="6 kolom, 4 baris"></span>
+      <span class="gal-edge" data-edge="r" role="slider" tabindex="0" aria-label="Kolom dari kanan" aria-valuemin="1" aria-valuemax="6" aria-valuenow="6"></span>
+      <span class="gal-edge" data-edge="l" role="slider" tabindex="0" aria-label="Kolom dari kiri" aria-valuemin="1" aria-valuemax="6" aria-valuenow="6"></span>
+      <span class="gal-edge" data-edge="t" role="slider" tabindex="0" aria-label="Baris dari atas" aria-valuemin="1" aria-valuemax="4" aria-valuenow="4"></span>
+      <span class="gal-edge" data-edge="b" role="slider" tabindex="0" aria-label="Baris dari bawah" aria-valuemin="1" aria-valuemax="4" aria-valuenow="4"></span>
+    </div>
     <div class="g-foot"><button id="gMore" type="button" class="ghost">Tampilkan lebih banyak</button></div>
   </section>
 
