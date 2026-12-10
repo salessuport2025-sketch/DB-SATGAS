@@ -676,28 +676,49 @@ const galOffCats = new Set();
 const galOffMors = new Set();
 const defaultGalCols = () => (innerWidth >= 900 ? 6 : innerWidth >= 600 ? 4 : 3);
 // Ukuran galeri dalam petak: kolom x baris. Default 6 x 4 (HP 3 x 4). Disimpan di perangkat ini.
-const GAL = { minCols: 2, maxCols: 10, minRows: 1, maxRows: 12, gap: 8, minW: 40, maxW: 100, wStep: 10 };
+// Galeri seperti galeri HP: lebar bingkai (persen, rata tengah) dan jumlah baris diatur lewat pegangan.
+// Kolom dihitung dari lebar bingkai dengan satuan kartu dasar; kartu mengisi bingkai dengan rasio 4:3.
+const GAL = { minW: 30, maxW: 100, minRows: 1, maxRows: 4, gap: 8, frame: 12 }; // batas atas grid 6 kolom x 4 baris
 let gal = (() => { try { return JSON.parse(localStorage.getItem("galSize")) || {}; } catch { return {}; } })();
-gal = { cols: gal.cols ?? defaultGalCols(), rows: gal.rows ?? 4, w: gal.w ?? 100 };
+gal = { w: gal.w ?? 100, rows: gal.rows ?? 4, sb: gal.sb ?? 0 };
 const clampTo = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(v)));
-const galCardW = (cols) => ($("gal-grid").clientWidth - (cols - 1) * GAL.gap) / cols;
-// Terapkan ukuran: kolom dipakai grid, tinggi area kartu = jumlah baris (kartu 4:3 mengikuti lebar).
+const galParent = () => $("gal-frame").parentElement;
+// Satuan kartu dasar (px): kartu sebesar ini saat bingkai penuh di ukuran default.
+const galUnit = () => {
+  const D = defaultGalCols();
+  return Math.max(40, (galParent().clientWidth - GAL.frame - gal.sb - (D - 1) * GAL.gap) / D);
+};
+// Kolom = pembulatan lebar bingkai ke satuan dasar. Kartu melebar atau menyempit agar pas di bingkai.
+// Batas atas 6 kolom x 4 baris. Bingkai mengecil: kolom dan baris berkurang, kartu tetap mengisi bingkai.
+function galLayout() {
+  const W = galParent().clientWidth;
+  const pw = Math.round(W * gal.w / 100);
+  const inner = Math.max(40, pw - GAL.frame - gal.sb);
+  const D = defaultGalCols();
+  const cols = clampTo(D * gal.w / 100, 1, D);
+  const rows = Math.min(gal.rows, clampTo(GAL.maxRows * gal.w / 100, GAL.minRows, GAL.maxRows));
+  const cardW = (inner - (cols - 1) * GAL.gap) / cols;
+  return { pw, cols, rows, cardW, rowStep: cardW * 0.75 + GAL.gap };
+}
 function applyGal() {
-  gal.cols = clampTo(gal.cols, GAL.minCols, GAL.maxCols);
+  gal.w = Math.min(GAL.maxW, Math.max(GAL.minW, gal.w));
   gal.rows = clampTo(gal.rows, GAL.minRows, GAL.maxRows);
-  // Lebar bingkai dalam persen, kelipatan 10, rata tengah. Kartu menyesuaikan lebar bingkai.
-  gal.w = Math.min(GAL.maxW, Math.max(GAL.minW, Math.round(gal.w / GAL.wStep) * GAL.wStep));
-  $("gal-frame").style.setProperty("--gal-w", `${gal.w}%`);
-  $("gal-wide").setAttribute("aria-valuenow", String(gal.w));
-  $("gal-wide").setAttribute("aria-valuetext", `${gal.w} persen lebar`);
-  $("gal-grid").style.setProperty("--cols", gal.cols);
-  const rowH = galCardW(gal.cols) * 0.75 + GAL.gap;
-  $("gal-scroll").style.height = `${gal.rows * rowH - GAL.gap}px`;
-  $("gal-val").textContent = `${gal.cols} × ${gal.rows}`;
-  $("gal-handle").setAttribute("aria-valuetext", `${gal.cols} kolom, ${gal.rows} baris`);
+  const L = galLayout();
+  $("gal-frame").style.setProperty("--gal-w", `${L.pw}px`);
+  $("gal-grid").style.setProperty("--cols", L.cols);
+  $("gal-scroll").style.height = `${L.rows * L.rowStep - GAL.gap}px`;
+  const sb = $("gal-scroll").offsetWidth - $("gal-scroll").clientWidth;
+  if (sb !== gal.sb && sb >= 0) { gal.sb = sb; applyGal(); return; }
+  $("gal-val").textContent = `${L.cols} × ${L.rows}`;
+  document.querySelectorAll(".gal-edge").forEach((h) => {
+    const wide = h.dataset.edge === "r" || h.dataset.edge === "l";
+    h.setAttribute("aria-valuenow", String(wide ? Math.round(gal.w) : L.rows));
+    h.setAttribute("aria-valuetext", wide ? `${Math.round(gal.w)} persen lebar, ${L.cols} kolom` : `${L.rows} baris`);
+  });
+  $("gal-handle").setAttribute("aria-valuetext", `${L.cols} kolom, ${L.rows} baris`);
 }
 function saveGal() { try { localStorage.setItem("galSize", JSON.stringify(gal)); } catch {} }
-new ResizeObserver(applyGal).observe($("gal-grid"));
+new ResizeObserver(applyGal).observe(galParent());
 // Mode atur ukuran: bingkai biru dan pegangan hanya tampil saat aktif.
 function setGalEdit(on) {
   $("gal-frame").classList.toggle("is-editing", on);
@@ -738,19 +759,18 @@ function renderGaleri() {
     return btn;
   }));
 }
-// Pegangan: seret kanan = kartu lebih besar (kolom berkurang), seret bawah = lebih banyak baris. Pindah per petak.
+// Pegangan sudut: kanan atau kiri mengatur lebar, bawah atau atas mengatur baris.
 {
   const h = $("gal-handle");
   let d = null;
   h.addEventListener("pointerdown", (e) => {
-    const cw = galCardW(gal.cols) + GAL.gap;
-    d = { x: e.clientX, y: e.clientY, cols: gal.cols, rows: gal.rows, cw, rh: galCardW(gal.cols) * 0.75 + GAL.gap };
+    d = { x: e.clientX, y: e.clientY, w: gal.w, rows: gal.rows, W: galParent().clientWidth, rh: galLayout().rowStep };
     h.setPointerCapture(e.pointerId);
     e.preventDefault();
   });
   h.addEventListener("pointermove", (e) => {
     if (!d) return;
-    gal.cols = d.cols - Math.round((e.clientX - d.x) / d.cw);
+    gal.w = d.w + ((e.clientX - d.x) / d.W) * 100;
     gal.rows = d.rows + Math.round((e.clientY - d.y) / d.rh);
     applyGal();
   });
@@ -758,43 +778,51 @@ function renderGaleri() {
   h.addEventListener("pointerup", end);
   h.addEventListener("pointercancel", end);
   h.addEventListener("keydown", (e) => {
-    const step = { ArrowRight: [-1, 0], ArrowLeft: [1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.key];
     if (e.key === "Escape" || e.key === "Enter") { e.preventDefault(); setGalEdit(false); return; }
+    const step = { ArrowRight: [10, 0], ArrowLeft: [-10, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.key];
     if (!step) return;
     e.preventDefault();
-    gal.cols += step[0];
+    gal.w += step[0];
     gal.rows += step[1];
     applyGal();
     saveGal();
   });
 }
-// Pegangan lebar: seret tepi kanan, bingkai melebar/menyempit dua arah dari tengah (kelipatan 10%).
-{
-  const w = $("gal-wide");
+// Pegangan tepi: kanan dan kiri mengatur lebar (rata tengah), atas dan bawah mengatur baris.
+document.querySelectorAll(".gal-edge").forEach((h) => {
+  const edge = h.dataset.edge;
   let d = null;
-  w.addEventListener("pointerdown", (e) => {
-    d = { x: e.clientX, w: gal.w, pw: $("gal-frame").parentElement.clientWidth };
-    w.setPointerCapture(e.pointerId);
+  h.addEventListener("pointerdown", (e) => {
+    d = { x: e.clientX, y: e.clientY, w: gal.w, rows: gal.rows, W: galParent().clientWidth, rh: galLayout().rowStep };
+    h.setPointerCapture(e.pointerId);
     e.preventDefault();
   });
-  w.addEventListener("pointermove", (e) => {
+  h.addEventListener("pointermove", (e) => {
     if (!d) return;
-    gal.w = d.w + (2 * (e.clientX - d.x) / d.pw) * 100;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (edge === "r") gal.w = d.w + (2 * dx / d.W) * 100;
+    if (edge === "l") gal.w = d.w - (2 * dx / d.W) * 100;
+    if (edge === "b") gal.rows = d.rows + Math.round(dy / d.rh);
+    if (edge === "t") gal.rows = d.rows - Math.round(dy / d.rh);
     applyGal();
   });
-  const endW = () => { if (d) { d = null; saveGal(); } };
-  w.addEventListener("pointerup", endW);
-  w.addEventListener("pointercancel", endW);
-  w.addEventListener("keydown", (e) => {
+  const end = () => { if (d) { d = null; saveGal(); } };
+  h.addEventListener("pointerup", end);
+  h.addEventListener("pointercancel", end);
+  h.addEventListener("keydown", (e) => {
     if (e.key === "Escape" || e.key === "Enter") { e.preventDefault(); setGalEdit(false); return; }
-    const step = { ArrowLeft: -GAL.wStep, ArrowRight: GAL.wStep }[e.key];
-    if (!step) return;
+    const sign = {
+      r: { ArrowRight: [10, 0], ArrowLeft: [-10, 0] }, l: { ArrowLeft: [10, 0], ArrowRight: [-10, 0] },
+      b: { ArrowDown: [0, 1], ArrowUp: [0, -1] }, t: { ArrowUp: [0, 1], ArrowDown: [0, -1] },
+    }[edge][e.key];
+    if (!sign) return;
     e.preventDefault();
-    gal.w += step;
+    gal.w += sign[0];
+    gal.rows += sign[1];
     applyGal();
     saveGal();
   });
-}
+});
 applyGal();
 
 // ---------- Data ----------
