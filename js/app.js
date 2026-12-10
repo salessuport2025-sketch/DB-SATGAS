@@ -675,19 +675,33 @@ let galItems = [];
 const galOffCats = new Set();
 const galOffMors = new Set();
 const defaultGalCols = () => (innerWidth >= 900 ? 6 : innerWidth >= 600 ? 4 : 3);
-// Ukuran kartu: jumlah kolom 2 (kartu besar) sampai 10 (kartu kecil). Diatur lewat pojok biru atau panah keyboard.
-const GAL_COLS = { min: 2, max: 10, gap: 8 };
-function setGalCols(cols) {
-  cols = Math.min(GAL_COLS.max, Math.max(GAL_COLS.min, Math.round(cols)));
-  $("gal-grid").style.setProperty("--cols", cols);
-  $("gal-val").textContent = `${cols} kolom`;
-  $("gal-handle").setAttribute("aria-valuenow", cols);
-  $("gal-handle").setAttribute("aria-valuetext", `${cols} kolom`);
-  return cols;
+// Ukuran galeri dalam petak: kolom x baris. Default 6 x 4 (HP 3 x 4). Disimpan di perangkat ini.
+const GAL = { minCols: 2, maxCols: 10, minRows: 1, maxRows: 12, gap: 8 };
+let gal = (() => { try { return JSON.parse(localStorage.getItem("galSize")) || {}; } catch { return {}; } })();
+gal = { cols: gal.cols ?? defaultGalCols(), rows: gal.rows ?? 4 };
+const clampTo = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(v)));
+const galCardW = (cols) => ($("gal-grid").clientWidth - (cols - 1) * GAL.gap) / cols;
+// Terapkan ukuran: kolom dipakai grid, tinggi area kartu = jumlah baris (kartu 4:3 mengikuti lebar).
+function applyGal() {
+  gal.cols = clampTo(gal.cols, GAL.minCols, GAL.maxCols);
+  gal.rows = clampTo(gal.rows, GAL.minRows, GAL.maxRows);
+  $("gal-grid").style.setProperty("--cols", gal.cols);
+  const rowH = galCardW(gal.cols) * 0.75 + GAL.gap;
+  $("gal-scroll").style.height = `${gal.rows * rowH - GAL.gap}px`;
+  $("gal-val").textContent = `${gal.cols} × ${gal.rows}`;
+  $("gal-handle").setAttribute("aria-valuetext", `${gal.cols} kolom, ${gal.rows} baris`);
 }
-function galCols() {
-  return getComputedStyle($("gal-grid")).gridTemplateColumns.split(" ").length;
+function saveGal() { try { localStorage.setItem("galSize", JSON.stringify(gal)); } catch {} }
+new ResizeObserver(applyGal).observe($("gal-grid"));
+// Mode atur ukuran: bingkai biru dan pegangan hanya tampil saat aktif.
+function setGalEdit(on) {
+  $("gal-frame").classList.toggle("is-editing", on);
+  $("gal-edit").textContent = on ? "Selesai" : "Atur ukuran";
+  $("gal-edit").setAttribute("aria-pressed", String(on));
+  if (!on) saveGal();
 }
+$("gal-edit").addEventListener("click", () => setGalEdit(!$("gal-frame").classList.contains("is-editing")));
+
 function renderGaleriFilters() {
   const mors = [...new Set(state.points.map((p) => p.mor || ""))]
     .sort((a, b) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b, "id")));
@@ -719,44 +733,37 @@ function renderGaleri() {
     return btn;
   }));
 }
-// Pojok biru: seret ke kanan atau bawah untuk kartu lebih besar (kolom lebih sedikit). Panah kiri kanan juga bisa.
+// Pegangan: seret kanan = kartu lebih besar (kolom berkurang), seret bawah = lebih banyak baris. Pindah per petak.
 {
-  const handle = $("gal-handle");
-  let drag = null;
-  handle.addEventListener("pointerdown", (e) => {
-    const grid = $("gal-grid");
-    const cols = galCols();
-    drag = { x: e.clientX, cardW: (grid.clientWidth - (cols - 1) * GAL_COLS.gap) / cols, width: grid.clientWidth };
-    handle.setPointerCapture(e.pointerId);
+  const h = $("gal-handle");
+  let d = null;
+  h.addEventListener("pointerdown", (e) => {
+    const cw = galCardW(gal.cols) + GAL.gap;
+    d = { x: e.clientX, y: e.clientY, cols: gal.cols, rows: gal.rows, cw, rh: galCardW(gal.cols) * 0.75 + GAL.gap };
+    h.setPointerCapture(e.pointerId);
     e.preventDefault();
   });
-  handle.addEventListener("pointermove", (e) => {
-    if (!drag) return;
-    const w = Math.max(60, drag.cardW + (e.clientX - drag.x));
-    setGalCols((drag.width + GAL_COLS.gap) / (w + GAL_COLS.gap));
+  h.addEventListener("pointermove", (e) => {
+    if (!d) return;
+    gal.cols = d.cols - Math.round((e.clientX - d.x) / d.cw);
+    gal.rows = d.rows + Math.round((e.clientY - d.y) / d.rh);
+    applyGal();
   });
-  const stop = () => { drag = null; };
-  handle.addEventListener("pointerup", stop);
-  handle.addEventListener("pointercancel", stop);
-  handle.addEventListener("keydown", (e) => {
-    const step = { ArrowRight: -1, ArrowUp: -1, ArrowLeft: 1, ArrowDown: 1 }[e.key];
+  const end = () => { if (d) { d = null; saveGal(); } };
+  h.addEventListener("pointerup", end);
+  h.addEventListener("pointercancel", end);
+  h.addEventListener("keydown", (e) => {
+    const step = { ArrowRight: [-1, 0], ArrowLeft: [1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.key];
+    if (e.key === "Escape" || e.key === "Enter") { e.preventDefault(); setGalEdit(false); return; }
     if (!step) return;
     e.preventDefault();
-    setGalCols(galCols() + step);
+    gal.cols += step[0];
+    gal.rows += step[1];
+    applyGal();
+    saveGal();
   });
 }
-for (const [id, off] of [["gal-cats", galOffCats], ["gal-mors", galOffMors]]) {
-  $(id).addEventListener("change", (e) => {
-    if (e.target.checked) off.delete(e.target.value); else off.add(e.target.value);
-    updateGalDd();
-    renderGaleri();
-  });
-}
-// Dropdown filter menutup saat klik di luar.
-document.addEventListener("click", (e) => {
-  for (const d of document.querySelectorAll(".gal-dd[open]")) if (!d.contains(e.target)) d.open = false;
-});
-setGalCols(defaultGalCols());
+applyGal();
 
 // ---------- Data ----------
 async function loadPoints() {
