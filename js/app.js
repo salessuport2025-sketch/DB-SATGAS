@@ -695,6 +695,16 @@ function renderGaleriFilters() {
     el("input", { type: "checkbox", value, checked: !off.has(value) }), ` ${label}`)));
   box("gal-cats", CATEGORIES.map(([key, label]) => [key, label.split(" (")[0]]), galOffCats);
   box("gal-mors", mors.map((m) => [m, m || "Tanpa MOR"]), galOffMors);
+  updateGalDd();
+}
+// Teks di tombol dropdown: "semua", "tidak ada", atau "3 dari 6".
+function updateGalDd() {
+  const text = (label, total, off) => {
+    const on = total - off.size;
+    return `${label}: ${on === total ? "semua" : on === 0 ? "tidak ada" : `${on} dari ${total}`}`;
+  };
+  $("gal-cats-dd").querySelector("summary").textContent = text("Kategori", CATEGORIES.length, galOffCats);
+  $("gal-mors-dd").querySelector("summary").textContent = text("MOR", $("gal-mors").children.length, galOffMors);
 }
 function renderGaleri() {
   const cats = new Set(CATEGORIES.map(([key]) => key).filter((key) => !galOffCats.has(key)));
@@ -738,9 +748,14 @@ function renderGaleri() {
 for (const [id, off] of [["gal-cats", galOffCats], ["gal-mors", galOffMors]]) {
   $(id).addEventListener("change", (e) => {
     if (e.target.checked) off.delete(e.target.value); else off.add(e.target.value);
+    updateGalDd();
     renderGaleri();
   });
 }
+// Dropdown filter menutup saat klik di luar.
+document.addEventListener("click", (e) => {
+  for (const d of document.querySelectorAll(".gal-dd[open]")) if (!d.contains(e.target)) d.open = false;
+});
 setGalCols(defaultGalCols());
 
 // ---------- Data ----------

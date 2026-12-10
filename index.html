@@ -151,17 +151,19 @@
       <span class="gal-val-wrap muted"><span id="gal-val"></span></span>
     </div>
     <div class="gal-filter">
-      <fieldset class="gal-fs">
-        <legend>Kategori</legend>
-        <div id="gal-cats" class="gal-checks"></div>
-      </fieldset>
-      <fieldset class="gal-fs">
-        <legend>MOR</legend>
-        <div id="gal-mors" class="gal-checks"></div>
-      </fieldset>
+      <details class="gal-dd" id="gal-cats-dd">
+        <summary>Kategori</summary>
+        <div id="gal-cats" class="gal-dd-panel"></div>
+      </details>
+      <details class="gal-dd" id="gal-mors-dd">
+        <summary>MOR</summary>
+        <div id="gal-mors" class="gal-dd-panel"></div>
+      </details>
     </div>
     <div id="gal-frame" class="gal-frame">
-      <div id="gal-grid" class="gal-grid" role="list" aria-label="Galeri foto utama tiap kategori"></div>
+      <div class="gal-scroll">
+        <div id="gal-grid" class="gal-grid" role="list" aria-label="Galeri foto utama tiap kategori"></div>
+      </div>
       <span id="gal-handle" class="gal-handle" role="slider" tabindex="0" aria-label="Ukuran kartu galeri. Seret pojok, atau pakai panah kiri kanan" aria-valuemin="2" aria-valuemax="10" aria-valuenow="6" aria-valuetext="6 kolom"></span>
     </div>
     <p id="gal-empty" class="muted" hidden>Tidak ada foto yang cocok dengan filter.</p>
