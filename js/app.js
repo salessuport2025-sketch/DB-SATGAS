@@ -676,6 +676,28 @@ const galOffCats = new Set();
 const galOffMors = new Set();
 const defaultGalCols = () => (innerWidth >= 900 ? 6 : innerWidth >= 600 ? 4 : 3);
 // Ukuran galeri dalam petak: kolom x baris. Default 6 x 4 (HP 3 x 4). Disimpan di perangkat ini.
+// Filter galeri: tombol Semua dan Hapus pilihan, centang per nilai, dan dropdown menutup saat klik di luar.
+function galSetAll(id, on) {
+  const off = id === "gal-cats" ? galOffCats : galOffMors;
+  const values = id === "gal-cats" ? CATEGORIES.map(([key]) => key) : [...$(id).querySelectorAll("input")].map((i) => i.value);
+  off.clear();
+  if (!on) values.forEach((v) => off.add(v));
+  renderGaleriFilters();
+  renderGaleri();
+}
+document.addEventListener("change", (e) => {
+  const box = e.target.closest && e.target.closest("#gal-cats, #gal-mors");
+  if (!box || e.target.tagName !== "INPUT") return;
+  const off = box.id === "gal-cats" ? galOffCats : galOffMors;
+  if (e.target.checked) off.delete(e.target.value); else off.add(e.target.value);
+  updateGalDd();
+  renderGaleri();
+});
+document.addEventListener("click", (e) => {
+  const act = e.target.closest && e.target.closest(".gal-dd-actions button");
+  if (act) { galSetAll(act.dataset.gal, act.dataset.act === "all"); return; }
+  document.querySelectorAll(".gal-dd[open]").forEach((d) => { if (!d.contains(e.target)) d.open = false; });
+});
 // Galeri: bingkai selalu selebar kartu area. Kolom 1..6 dan baris 1..4 diatur pegangan (bilangan bulat, terpisah).
 // Ukuran foto = lebar bingkai / kolom; tinggi kartu 4:3. Kolom lebih sedikit = foto lebih besar.
 const GAL = { minCols: 1, maxCols: 6, minRows: 1, maxRows: 4, gap: 8, frame: 12 };
@@ -718,8 +740,12 @@ $("gal-edit").addEventListener("click", () => setGalEdit(!$("gal-frame").classLi
 function renderGaleriFilters() {
   const mors = [...new Set(state.points.map((p) => p.mor || ""))]
     .sort((a, b) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b, "id")));
-  const box = (id, items, off) => $(id).replaceChildren(...items.map(([value, label]) => el("label", {},
-    el("input", { type: "checkbox", value, checked: !off.has(value) }), ` ${label}`)));
+  const box = (id, items, off) => $(id).replaceChildren(
+    el("div", { className: "gal-dd-actions" },
+      el("button", { type: "button", "data-gal": id, "data-act": "all", textContent: "Semua" }),
+      el("button", { type: "button", "data-gal": id, "data-act": "none", textContent: "Hapus pilihan" })),
+    ...items.map(([value, label]) => el("label", {},
+      el("input", { type: "checkbox", value, checked: !off.has(value) }), ` ${label}`)));
   box("gal-cats", CATEGORIES.map(([key, label]) => [key, label.split(" (")[0]]), galOffCats);
   box("gal-mors", mors.map((m) => [m, m || "Tanpa MOR"]), galOffMors);
   updateGalDd();
@@ -731,7 +757,7 @@ function updateGalDd() {
     return `${label}: ${on === total ? "semua" : on === 0 ? "tidak ada" : `${on} dari ${total}`}`;
   };
   $("gal-cats-dd").querySelector("summary").textContent = text("Kategori", CATEGORIES.length, galOffCats);
-  $("gal-mors-dd").querySelector("summary").textContent = text("MOR", $("gal-mors").children.length, galOffMors);
+  $("gal-mors-dd").querySelector("summary").textContent = text("MOR", $("gal-mors").querySelectorAll("label").length, galOffMors);
 }
 function renderGaleri() {
   const cats = new Set(CATEGORIES.map(([key]) => key).filter((key) => !galOffCats.has(key)));

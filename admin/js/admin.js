@@ -503,6 +503,11 @@
     function fillGalleryFilters() {
       var box = function (id, items, off) {
         $(id).textContent = '';
+        var acts = el('div', { class: 'gal-dd-actions' }, [
+          el('button', { type: 'button', 'data-gal': id, 'data-act': 'all', text: 'Semua' }),
+          el('button', { type: 'button', 'data-gal': id, 'data-act': 'none', text: 'Hapus pilihan' })
+        ]);
+        $(id).appendChild(acts);
         items.forEach(function (it) {
           var cb = el('input', { type: 'checkbox', value: it[0] });
           cb.checked = !off[it[0]];
@@ -522,7 +527,7 @@
         return label + ': ' + (on === total ? 'semua' : on === 0 ? 'tidak ada' : on + ' dari ' + total);
       };
       $('gKat-dd').querySelector('summary').textContent = text('Kategori', c.CATEGORIES.length, gal.offKat);
-      $('gMor-dd').querySelector('summary').textContent = text('MOR', $('gMor').children.length, gal.offMor);
+      $('gMor-dd').querySelector('summary').textContent = text('MOR', $('gMor').querySelectorAll('label').length, gal.offMor);
     }
 
     function showGallery(on) {
@@ -532,6 +537,7 @@
       setGalleryMsg('');
       if (on) {
         fillGalleryFilters();
+        applyGA();
         window.scrollTo(0, 0);
       } else {
         renderTable();
@@ -712,6 +718,74 @@
       stepTable(e.key === 'ArrowLeft' ? -1 : 1);
     });
 
+    // Ukuran galeri admin: sama dengan galeri publik. Kolom 1..6 dan baris 1..4 diatur pegangan; foto mengisi bingkai.
+    var GA = { maxCols: 6, maxRows: 4, minRows: 1, gap: 8, frame: 12 };
+    var ga = (function () { try { return JSON.parse(localStorage.getItem('galSizeAdmin')) || {}; } catch (e) { return {}; } })();
+    ga = { cols: ga.cols || 6, rows: ga.rows || 4, sb: ga.sb || 0 };
+    function gaClamp(v, lo, hi) { return Math.min(hi, Math.max(lo, Math.round(v))); }
+    function gaParent() { return $('gFrame').parentElement; }
+    function gaColW(cols) { return (gaParent().clientWidth - GA.frame - ga.sb - (cols - 1) * GA.gap) / cols; }
+    function gaRowH() { return gaColW(ga.cols) * 0.75 + GA.gap; }
+    function applyGA() {
+      if (!gaParent().clientWidth) return;
+      ga.cols = gaClamp(ga.cols, 1, GA.maxCols);
+      ga.rows = gaClamp(ga.rows, GA.minRows, GA.maxRows);
+      $('gGrid').style.setProperty('--cols', ga.cols);
+      $('gScroll').style.height = (ga.rows * gaRowH() - GA.gap) + 'px';
+      var sb = $('gScroll').offsetWidth - $('gScroll').clientWidth;
+      if (sb !== ga.sb && sb >= 0) { ga.sb = sb; applyGA(); return; }
+      $('gVal').textContent = ga.cols + ' × ' + ga.rows;
+      Array.prototype.forEach.call(document.querySelectorAll('#gFrame .gal-edge'), function (h) {
+        var wide = h.dataset.edge === 'r' || h.dataset.edge === 'l';
+        h.setAttribute('aria-valuenow', String(wide ? ga.cols : ga.rows));
+        h.setAttribute('aria-valuetext', wide ? ga.cols + ' kolom' : ga.rows + ' baris');
+      });
+      $('gHandle').setAttribute('aria-valuetext', ga.cols + ' kolom, ' + ga.rows + ' baris');
+    }
+    function saveGA() { try { localStorage.setItem('galSizeAdmin', JSON.stringify(ga)); } catch (e) {} }
+    function setGEdit(on) {
+      $('gFrame').classList.toggle('is-editing', on);
+      $('gEdit').textContent = on ? 'Selesai' : 'Atur ukuran';
+      $('gEdit').setAttribute('aria-pressed', String(on));
+      if (!on) saveGA();
+    }
+    if (window.ResizeObserver) new ResizeObserver(applyGA).observe(gaParent());
+    $('gEdit').addEventListener('click', function () { setGEdit(!$('gFrame').classList.contains('is-editing')); });
+    // Pegangan sudut: kolom dan baris. Pegangan tepi: kanan dan kiri = kolom, atas dan bawah = baris (keluar = bertambah).
+    function bindGaHandle(h, edge) {
+      var d = null;
+      h.addEventListener('pointerdown', function (e) {
+        d = { x: e.clientX, y: e.clientY, cols: ga.cols, rows: ga.rows, cw: gaColW(ga.cols) + GA.gap, rh: gaRowH() };
+        h.setPointerCapture(e.pointerId); e.preventDefault();
+      });
+      h.addEventListener('pointermove', function (e) {
+        if (!d) return;
+        var dx = e.clientX - d.x, dy = e.clientY - d.y;
+        if (edge === 'corner') { ga.cols = d.cols + Math.round(dx / d.cw); ga.rows = d.rows + Math.round(dy / d.rh); }
+        if (edge === 'r') ga.cols = d.cols + Math.round(dx / d.cw);
+        if (edge === 'l') ga.cols = d.cols - Math.round(dx / d.cw);
+        if (edge === 'b') ga.rows = d.rows + Math.round(dy / d.rh);
+        if (edge === 't') ga.rows = d.rows - Math.round(dy / d.rh);
+        applyGA();
+      });
+      var end = function () { if (d) { d = null; saveGA(); } };
+      h.addEventListener('pointerup', end);
+      h.addEventListener('pointercancel', end);
+      h.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); setGEdit(false); return; }
+        var map = {
+          corner: { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] },
+          r: { ArrowRight: [1, 0], ArrowLeft: [-1, 0] }, l: { ArrowLeft: [1, 0], ArrowRight: [-1, 0] },
+          b: { ArrowDown: [0, 1], ArrowUp: [0, -1] }, t: { ArrowUp: [0, 1], ArrowDown: [0, -1] }
+        }[edge][e.key];
+        if (!map) return;
+        e.preventDefault();
+        ga.cols += map[0]; ga.rows += map[1];
+        applyGA(); saveGA();
+      });
+    }
+    bindGaHandle($('gHandle'), 'corner');
+    Array.prototype.forEach.call(document.querySelectorAll('#gFrame .gal-edge'), function (h) { bindGaHandle(h, h.dataset.edge); });
     $('viewGallery').addEventListener('click', function () { gal.limit = GAL_STEP; showGallery(true); });
     $('gBack').addEventListener('click', function () { showGallery(false); });
     ['gKat', 'gMor'].forEach(function (id) {
@@ -722,6 +796,16 @@
       });
     });
     document.addEventListener('click', function (e) {
+      var act = e.target.closest ? e.target.closest('#gallery .gal-dd-actions button') : null;
+      if (act) {
+        var id = act.getAttribute('data-gal');
+        var off = id === 'gKat' ? gal.offKat : gal.offMor;
+        var inputs = Array.prototype.slice.call($(id).querySelectorAll('input'));
+        Object.keys(off).forEach(function (k) { delete off[k]; });
+        if (act.getAttribute('data-act') === 'none') inputs.forEach(function (i) { off[i.value] = true; });
+        fillGalleryFilters(); gal.limit = GAL_STEP; renderGallery();
+        return;
+      }
       document.querySelectorAll('#gallery .gal-dd[open]').forEach(function (d) { if (!d.contains(e.target)) d.removeAttribute('open'); });
     });
     $('gMore').addEventListener('click', function () { gal.limit += GAL_STEP; renderGallery(); });

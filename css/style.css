@@ -275,6 +275,8 @@ td.empty { text-align: center; color: var(--ink-muted); padding: 24px 12px; curs
 .gal-dd-panel { position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; min-width: 100%; display: grid; gap: 6px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); box-shadow: 0 8px 24px rgba(16, 24, 40, .15); }
 .gal-dd-panel label { display: flex; align-items: center; gap: 6px; font-size: 14px; white-space: nowrap; cursor: pointer; }
 .gal-dd-panel input { accent-color: var(--blue); }
+.gal-dd-actions { display: flex; gap: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.gal-dd-actions button { flex: 1; padding: 4px 8px; font-size: 13px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: #fff; cursor: pointer; }
 @media (min-width: 900px) {
   .panel {
     left: auto; top: var(--header-h); bottom: 0; width: 460px; max-height: none; padding: 20px;
