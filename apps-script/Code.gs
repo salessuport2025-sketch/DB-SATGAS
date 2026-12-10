@@ -7,7 +7,8 @@
  */
 var WS_SHEET_ID = '1k2wXzVDoWC-z053JyOxjRpNwxoMC4yAu_2r7slTs_nE';
 var WS_FIRST_ROW = 7;                // baris 4 header, 5-6 subtotal, data mulai baris 7
-var WS_STATUS_TITIK = 'Confirm ROS'; // hanya titik dengan status ini yang tampil (59 titik)
+var WS_STATUS_TITIK = 'Confirm ROS'; // hanya titik dengan status ini yang tampil
+var WS_TAKEOUT_TIKOT = 'SMP';        // titik SMP (kolom Tikot) di-takeout dari tampilan publik
 var DRIVE_ROOT_ID = '1e0A4Vmaw4RTur7cikjjo55_VqjG-_fw-';
 var CATEGORIES = ['pra_ops', 'modular', 'tenda', 'istirahat', 'branding', 'equipment'];
 // Label kategori seperti di respons Google Form (Foto 1 - Pra Ops, dst).
@@ -61,7 +62,7 @@ function readLocations_() {
   var ws = SpreadsheetApp.openById(WS_SHEET_ID).getSheetByName('WS');
   var n = ws.getLastRow();
   var rows = n >= WS_FIRST_ROW ? ws.getRange(WS_FIRST_ROW, 1, n - WS_FIRST_ROW + 1, 19).getValues() : []; // A..S
-  var base = rows.filter(function (r) { return str_(r[5]) === WS_STATUS_TITIK; })
+  var base = rows.filter(function (r) { return str_(r[5]) === WS_STATUS_TITIK && str_(r[3]) !== WS_TAKEOUT_TIKOT; })
     .map(function (r) {
       return { modular: str_(r[8]), maps: linkOf_(r[9]), titik: str_(r[10]), mor: str_(r[6]), kategori: str_(r[2]),
         jumlah_modular: numOrNull_(r[11]), jumlah_tenda: numOrNull_(r[18]) };

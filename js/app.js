@@ -676,15 +676,20 @@ const galOffCats = new Set();
 const galOffMors = new Set();
 const defaultGalCols = () => (innerWidth >= 900 ? 6 : innerWidth >= 600 ? 4 : 3);
 // Ukuran galeri dalam petak: kolom x baris. Default 6 x 4 (HP 3 x 4). Disimpan di perangkat ini.
-const GAL = { minCols: 2, maxCols: 10, minRows: 1, maxRows: 12, gap: 8 };
+const GAL = { minCols: 2, maxCols: 10, minRows: 1, maxRows: 12, gap: 8, minW: 40, maxW: 100, wStep: 10 };
 let gal = (() => { try { return JSON.parse(localStorage.getItem("galSize")) || {}; } catch { return {}; } })();
-gal = { cols: gal.cols ?? defaultGalCols(), rows: gal.rows ?? 4 };
+gal = { cols: gal.cols ?? defaultGalCols(), rows: gal.rows ?? 4, w: gal.w ?? 100 };
 const clampTo = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(v)));
 const galCardW = (cols) => ($("gal-grid").clientWidth - (cols - 1) * GAL.gap) / cols;
 // Terapkan ukuran: kolom dipakai grid, tinggi area kartu = jumlah baris (kartu 4:3 mengikuti lebar).
 function applyGal() {
   gal.cols = clampTo(gal.cols, GAL.minCols, GAL.maxCols);
   gal.rows = clampTo(gal.rows, GAL.minRows, GAL.maxRows);
+  // Lebar bingkai dalam persen, kelipatan 10, rata tengah. Kartu menyesuaikan lebar bingkai.
+  gal.w = Math.min(GAL.maxW, Math.max(GAL.minW, Math.round(gal.w / GAL.wStep) * GAL.wStep));
+  $("gal-frame").style.setProperty("--gal-w", `${gal.w}%`);
+  $("gal-wide").setAttribute("aria-valuenow", String(gal.w));
+  $("gal-wide").setAttribute("aria-valuetext", `${gal.w} persen lebar`);
   $("gal-grid").style.setProperty("--cols", gal.cols);
   const rowH = galCardW(gal.cols) * 0.75 + GAL.gap;
   $("gal-scroll").style.height = `${gal.rows * rowH - GAL.gap}px`;
@@ -759,6 +764,33 @@ function renderGaleri() {
     e.preventDefault();
     gal.cols += step[0];
     gal.rows += step[1];
+    applyGal();
+    saveGal();
+  });
+}
+// Pegangan lebar: seret tepi kanan, bingkai melebar/menyempit dua arah dari tengah (kelipatan 10%).
+{
+  const w = $("gal-wide");
+  let d = null;
+  w.addEventListener("pointerdown", (e) => {
+    d = { x: e.clientX, w: gal.w, pw: $("gal-frame").parentElement.clientWidth };
+    w.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  w.addEventListener("pointermove", (e) => {
+    if (!d) return;
+    gal.w = d.w + (2 * (e.clientX - d.x) / d.pw) * 100;
+    applyGal();
+  });
+  const endW = () => { if (d) { d = null; saveGal(); } };
+  w.addEventListener("pointerup", endW);
+  w.addEventListener("pointercancel", endW);
+  w.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" || e.key === "Enter") { e.preventDefault(); setGalEdit(false); return; }
+    const step = { ArrowLeft: -GAL.wStep, ArrowRight: GAL.wStep }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    gal.w += step;
     applyGal();
     saveGal();
   });

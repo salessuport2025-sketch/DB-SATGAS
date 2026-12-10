@@ -220,8 +220,19 @@ td.ok { color: var(--ok); font-weight: 600; }
 .gallery h1 { font-size: 20px; margin: 8px 0 10px; }
 .g-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
 .g-filters input[type="search"] { min-width: min(260px, 100%); }
-.g-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
-.g-card { position: relative; padding: 0; aspect-ratio: 4 / 3; overflow: hidden; background: var(--head); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.g-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.gal-filter { display: flex; gap: 8px; flex-wrap: nowrap; align-items: flex-start; margin: 4px 0 10px; }
+.gal-dd { position: relative; flex: 0 0 auto; }
+.gal-dd summary { list-style: none; cursor: pointer; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gal-dd summary::-webkit-details-marker { display: none; }
+.gal-dd-panel { position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; min-width: 240px; max-height: 320px; overflow-y: auto; padding: 8px; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.12); }
+.gal-dd-panel label { display: block; padding: 4px 2px; font-size: 14px; }
+.g-open { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.g-acts { position: absolute; left: 0; right: 0; top: 0; display: flex; gap: 4px; justify-content: flex-end; padding: 4px; }
+.g-act { padding: 3px 8px; font-size: 12px; border-radius: 6px; border: 1px solid #fff; background: rgba(0,0,0,.6); color: #fff; cursor: pointer; }
+.g-act:disabled { opacity: .7; cursor: default; }
+.g-acts .g-act.danger { background: rgba(180,30,30,.9); color: #fff; }
+.g-card { position: relative; padding: 0; aspect-ratio: 4 / 3; width: 100%; overflow: hidden; background: var(--head); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
 .g-card img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .g-card.is-diterima { box-shadow: inset 0 0 0 3px var(--ok); }
 .g-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 8px; background: rgba(0, 0, 0, .6); color: #fff; font-size: 12px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
