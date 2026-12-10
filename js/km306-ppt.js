@@ -21,9 +21,18 @@ export function fitBox(nw, nh, box) {
 const logoAt = (logo, x, y, w) => ({ x, y, w, h: (w * logo.h) / logo.w, data: logo.data });
 
 // Ambil gambar sebagai data URL beserta ukuran aslinya. Null kalau gagal (CORS, jaringan, bukan gambar).
+// Browser tidak boleh membaca Drive langsung (CORS), jadi kalau gagal, ambil lewat proxy /api/photo di server.
+async function fetchBlob(url) {
+  try {
+    return await (await fetch(url)).blob();
+  } catch {
+    return await (await fetch(`/api/photo?url=${encodeURIComponent(url)}`)).blob();
+  }
+}
+
 export async function loadImage(url) {
   try {
-    const blob = await (await fetch(url)).blob();
+    const blob = await fetchBlob(url);
     const data = await new Promise((ok, no) => {
       const r = new FileReader();
       r.onload = () => ok(r.result);
