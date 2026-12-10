@@ -41,18 +41,19 @@ function mainPhotos(raw, base) {
   return out;
 }
 
-// Foto utama satu kategori: pilihan admin, lalu foto diterima pertama, lalu foto pertama apa pun, lalu null.
+// Foto utama satu kategori: pilihan admin, lalu foto diterima pertama, lalu foto pertama yang tidak ditolak, lalu null.
 export function mainPhoto(p, key) {
   const chosen = p.terpilih?.[key];
   if (chosen) return chosen;
   const photos = p.areas?.[key] || [];
-  return (photos.find((f) => f.diterima) || photos[0])?.url || null;
+  return (photos.find((f) => f.diterima) || photos.find((f) => !f.ditolak))?.url || null;
 }
 
 function photoItem(v, base) {
   const url = safeUrl(typeof v === "string" ? v : v?.url, base);
   if (!url) return null;
-  return { url, diterima: typeof v === "object" && v !== null && v.status === "diterima" };
+  const status = typeof v === "object" && v !== null ? v.status : null;
+  return { url, diterima: status === "diterima", ...(status === "ditolak" ? { ditolak: true } : {}) };
 }
 
 // Ubah respons /api/public/points jadi bentuk yang aman dipakai UI.

@@ -50,6 +50,8 @@ test("foto yang belum diterima tetap dipakai kalau belum ada pilihan atau foto d
   const p = pt({ areas: { tenda: [{ url: "https://ok.test/menunggu.png", diterima: false }] } });
   assert.equal(mainPhoto(p, "tenda"), "https://ok.test/menunggu.png");
   assert.equal(mainPhoto(pt(), "tenda"), null);
+  const ditolak = pt({ areas: { tenda: [{ url: "https://ok.test/tolak.png", ditolak: true }] } });
+  assert.equal(mainPhoto(ditolak, "tenda"), null);
 });
 
 test("foto yang gagal dipasang ke PDF jadi tautan, PDF tetap jadi", async () => {
