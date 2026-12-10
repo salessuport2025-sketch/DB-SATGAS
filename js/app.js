@@ -678,7 +678,7 @@ const defaultGalCols = () => (innerWidth >= 900 ? 6 : innerWidth >= 600 ? 4 : 3)
 // Ukuran galeri dalam petak: kolom x baris. Default 6 x 4 (HP 3 x 4). Disimpan di perangkat ini.
 // Galeri seperti galeri HP: lebar bingkai (persen, rata tengah) dan jumlah baris diatur lewat pegangan.
 // Kolom dihitung dari lebar bingkai dengan satuan kartu dasar; kartu mengisi bingkai dengan rasio 4:3.
-const GAL = { minW: 30, maxW: 100, minRows: 1, maxRows: 12, gap: 8, frame: 12 };
+const GAL = { minW: 30, maxW: 100, minRows: 1, maxRows: 4, gap: 8, frame: 12 }; // batas atas grid 6 kolom x 4 baris
 let gal = (() => { try { return JSON.parse(localStorage.getItem("galSize")) || {}; } catch { return {}; } })();
 gal = { w: gal.w ?? 100, rows: gal.rows ?? 4, sb: gal.sb ?? 0 };
 const clampTo = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(v)));
@@ -689,13 +689,16 @@ const galUnit = () => {
   return Math.max(40, (galParent().clientWidth - GAL.frame - gal.sb - (D - 1) * GAL.gap) / D);
 };
 // Kolom = pembulatan lebar bingkai ke satuan dasar. Kartu melebar atau menyempit agar pas di bingkai.
+// Batas atas 6 kolom x 4 baris. Bingkai mengecil: kolom dan baris berkurang, kartu tetap mengisi bingkai.
 function galLayout() {
   const W = galParent().clientWidth;
   const pw = Math.round(W * gal.w / 100);
   const inner = Math.max(40, pw - GAL.frame - gal.sb);
-  const cols = clampTo((inner + GAL.gap) / (galUnit() + GAL.gap), 1, defaultGalCols());
+  const D = defaultGalCols();
+  const cols = clampTo(D * gal.w / 100, 1, D);
+  const rows = Math.min(gal.rows, clampTo(GAL.maxRows * gal.w / 100, GAL.minRows, GAL.maxRows));
   const cardW = (inner - (cols - 1) * GAL.gap) / cols;
-  return { pw, cols, cardW, rowStep: cardW * 0.75 + GAL.gap };
+  return { pw, cols, rows, cardW, rowStep: cardW * 0.75 + GAL.gap };
 }
 function applyGal() {
   gal.w = Math.min(GAL.maxW, Math.max(GAL.minW, gal.w));
@@ -703,16 +706,16 @@ function applyGal() {
   const L = galLayout();
   $("gal-frame").style.setProperty("--gal-w", `${L.pw}px`);
   $("gal-grid").style.setProperty("--cols", L.cols);
-  $("gal-scroll").style.height = `${gal.rows * L.rowStep - GAL.gap}px`;
+  $("gal-scroll").style.height = `${L.rows * L.rowStep - GAL.gap}px`;
   const sb = $("gal-scroll").offsetWidth - $("gal-scroll").clientWidth;
   if (sb !== gal.sb && sb >= 0) { gal.sb = sb; applyGal(); return; }
-  $("gal-val").textContent = `${L.cols} × ${gal.rows}`;
+  $("gal-val").textContent = `${L.cols} × ${L.rows}`;
   document.querySelectorAll(".gal-edge").forEach((h) => {
     const wide = h.dataset.edge === "r" || h.dataset.edge === "l";
-    h.setAttribute("aria-valuenow", String(wide ? Math.round(gal.w) : gal.rows));
-    h.setAttribute("aria-valuetext", wide ? `${Math.round(gal.w)} persen lebar, ${L.cols} kolom` : `${gal.rows} baris`);
+    h.setAttribute("aria-valuenow", String(wide ? Math.round(gal.w) : L.rows));
+    h.setAttribute("aria-valuetext", wide ? `${Math.round(gal.w)} persen lebar, ${L.cols} kolom` : `${L.rows} baris`);
   });
-  $("gal-handle").setAttribute("aria-valuetext", `${L.cols} kolom, ${gal.rows} baris`);
+  $("gal-handle").setAttribute("aria-valuetext", `${L.cols} kolom, ${L.rows} baris`);
 }
 function saveGal() { try { localStorage.setItem("galSize", JSON.stringify(gal)); } catch {} }
 new ResizeObserver(applyGal).observe(galParent());
