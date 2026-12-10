@@ -254,7 +254,8 @@ td.empty { text-align: center; color: var(--ink-muted); padding: 24px 12px; curs
 /* Bingkai hanya terlihat saat mode atur ukuran. Ruangnya tetap disediakan supaya layout tidak loncat. */
 .gal-frame { position: relative; width: var(--gal-w, 100%); max-width: 100%; margin: 0 auto 6px; padding: 4px; border: 2px solid transparent; border-radius: var(--radius-sm); }
 .gal-frame.is-editing { border-color: var(--blue); }
-.gal-scroll { overflow-y: auto; scrollbar-gutter: stable; }
+.gal-scroll { overflow-y: auto; scrollbar-gutter: stable; transition: height 0.18s ease; }
+.gal-frame.is-drag .gal-scroll { transition: none; }
 .gal-handle { display: none; position: absolute; right: -9px; bottom: -9px; width: 18px; height: 18px; background: var(--blue); border: 2px solid #fff; border-radius: 4px; box-shadow: var(--shadow); cursor: nwse-resize; touch-action: none; }
 .gal-frame.is-editing .gal-handle { display: block; }
 .gal-edge { display: none; position: absolute; background: var(--blue); border: 2px solid #fff; border-radius: 6px; box-shadow: var(--shadow); touch-action: none; }
@@ -535,3 +536,8 @@ td.empty { text-align: center; color: var(--ink-muted); padding: 24px 12px; curs
   60%, 75% { transform: rotate(0deg); }
   90%, 100% { transform: rotate(90deg); }
 }
+
+.mor-find { min-width: 200px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
+.cat-row { cursor: pointer; }
+.cat-row.is-active { box-shadow: inset 3px 0 0 var(--blue); background: rgba(0, 74, 153, .05); }
+.cat-row:focus-visible { outline: 2px solid var(--blue-ink); outline-offset: 2px; }
