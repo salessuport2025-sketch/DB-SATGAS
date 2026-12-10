@@ -541,3 +541,4 @@ td.empty { text-align: center; color: var(--ink-muted); padding: 24px 12px; curs
 .cat-row { cursor: pointer; }
 .cat-row.is-active { box-shadow: inset 3px 0 0 var(--blue); background: rgba(0, 74, 153, .05); }
 .cat-row:focus-visible { outline: 2px solid var(--blue-ink); outline-offset: 2px; }
+.gal-slider { width: 120px; accent-color: #1a4fd8; vertical-align: middle; }

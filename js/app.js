@@ -739,6 +739,7 @@ function applyGal() {
   const sb = $("gal-scroll").offsetWidth - $("gal-scroll").clientWidth;
   if (sb !== gal.sb && sb >= 0) { gal.sb = sb; applyGal(); return; }
   $("gal-val").textContent = `${gal.cols} × ${gal.rows}`;
+  $("gal-slider").value = String(gal.cols);
   document.querySelectorAll(".gal-edge").forEach((h) => {
     const wide = h.dataset.edge === "r" || h.dataset.edge === "l";
     h.setAttribute("aria-valuenow", String(wide ? gal.cols : gal.rows));
@@ -757,11 +758,14 @@ new ResizeObserver(applyGal).observe(galParent());
 // Mode atur ukuran: bingkai biru dan pegangan hanya tampil saat aktif.
 function setGalEdit(on) {
   $("gal-frame").classList.toggle("is-editing", on);
+  $("gal-slider").hidden = !on;
   $("gal-edit").textContent = on ? "Selesai" : "Atur ukuran";
   $("gal-edit").setAttribute("aria-pressed", String(on));
   if (!on) saveGal();
 }
 $("gal-edit").addEventListener("click", () => setGalEdit(!$("gal-frame").classList.contains("is-editing")));
+// Slider jumlah kolom (1..6): sejalan dengan pegangan kanan/kiri, keduanya mengubah gal.cols.
+$("gal-slider").addEventListener("input", (e) => { gal.cols = Number(e.target.value); applyGal(); saveGal(); });
 
 function renderGaleriFilters() {
   const mors = [...new Set(state.points.map((p) => p.mor || ""))]
