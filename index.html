@@ -148,7 +148,7 @@
         <h2 id="gal-title">Galeri Foto</h2>
         <p id="gal-count" class="muted"></p>
       </div>
-      <span class="gal-val-wrap muted"><span id="gal-val"></span></span>
+      <div class="gal-tools"><span class="gal-val-wrap" aria-live="polite"><span id="gal-val"></span></span><button id="gal-edit" class="gal-edit-btn" type="button" aria-pressed="false">Atur ukuran</button></div>
     </div>
     <div class="gal-filter">
       <details class="gal-dd" id="gal-cats-dd">
@@ -161,10 +161,10 @@
       </details>
     </div>
     <div id="gal-frame" class="gal-frame">
-      <div class="gal-scroll">
+      <div id="gal-scroll" class="gal-scroll">
         <div id="gal-grid" class="gal-grid" role="list" aria-label="Galeri foto utama tiap kategori"></div>
       </div>
-      <span id="gal-handle" class="gal-handle" role="slider" tabindex="0" aria-label="Ukuran kartu galeri. Seret pojok, atau pakai panah kiri kanan" aria-valuemin="2" aria-valuemax="10" aria-valuenow="6" aria-valuetext="6 kolom"></span>
+      <span id="gal-handle" class="gal-handle" role="slider" tabindex="0" aria-label="Ukuran galeri: seret pojok atau pakai panah. Enter untuk selesai" aria-valuemin="2" aria-valuemax="10" aria-valuenow="6" aria-valuetext="6 kolom, 4 baris"></span>
     </div>
     <p id="gal-empty" class="muted" hidden>Tidak ada foto yang cocok dengan filter.</p>
   </section>
