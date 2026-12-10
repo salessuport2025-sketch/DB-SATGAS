@@ -361,7 +361,16 @@
       $('pageInfo').textContent = 'Halaman ' + pg.page + ' dari ' + pg.pages;
       $('prev').disabled = pg.page <= 1;
       $('next').disabled = pg.page >= pg.pages;
+      updateTblNav();
     }
+
+    // Tombol geser tabel: nonaktif di ujung. Dipanggil setiap tabel dirender, digeser, atau layar diubah ukurannya.
+    function updateTblNav() {
+      var tw = $('tableWrap');
+      $('tblLeft').disabled = tw.scrollLeft <= 0;
+      $('tblRight').disabled = tw.scrollLeft + tw.clientWidth >= tw.scrollWidth - 1;
+    }
+    function stepTable(dir) { $('tableWrap').scrollBy({ left: dir * 240, behavior: 'smooth' }); }
 
     function openLightbox(src, alt) {
       $('lbImg').src = src;
@@ -670,6 +679,16 @@
       if (row) renderPhotos(row);
     });
     $('lbClose').addEventListener('click', function () { $('lightbox').close(); });
+
+    $('tblLeft').addEventListener('click', function () { stepTable(-1); });
+    $('tblRight').addEventListener('click', function () { stepTable(1); });
+    $('tableWrap').addEventListener('scroll', updateTblNav, { passive: true });
+    window.addEventListener('resize', updateTblNav);
+    $('tableWrap').addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      stepTable(e.key === 'ArrowLeft' ? -1 : 1);
+    });
 
     $('viewGallery').addEventListener('click', function () { gal.limit = GAL_STEP; showGallery(true); });
     $('gBack').addEventListener('click', function () { showGallery(false); });

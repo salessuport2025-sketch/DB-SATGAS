@@ -26,7 +26,12 @@
       <button id="viewGallery" type="button" class="ghost">Lihat semua foto</button>
     </div>
 
-    <div class="table-wrap">
+    <div class="table-nav">
+      <button id="tblLeft" type="button" class="ghost" aria-label="Geser tabel ke kiri">&lsaquo; Geser kiri</button>
+      <button id="tblRight" type="button" class="ghost" aria-label="Geser tabel ke kanan">Geser kanan &rsaquo;</button>
+      <span class="muted">atau pakai panah kiri kanan saat tabel difokus</span>
+    </div>
+    <div id="tableWrap" class="table-wrap" tabindex="0" role="region" aria-label="Tabel SPBU, bisa digeser dengan tombol atau panah kiri kanan">
       <table>
         <thead>
           <tr>
