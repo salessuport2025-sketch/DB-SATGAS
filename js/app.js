@@ -173,6 +173,11 @@ function setMor(mor) {
   state.recapPage = 1;
   const sel = $("mor-select");
   if (sel) sel.value = mor;
+  // Galeri ikut MOR yang dipilih: centang MOR lain di dropdown galeri dimatikan.
+  galOffMors.clear();
+  if (mor) [...new Set(state.points.map((p) => p.mor || ""))].forEach((m) => { if (m !== mor) galOffMors.add(m); });
+  renderGaleriFilters();
+  renderGaleri();
   refreshHighlight();
   renderMorProgress();
   renderRecap();
@@ -195,13 +200,28 @@ function renderCatProgress() {
   box.replaceChildren(...progressByCategory(scope).map((r) => {
     const fill = el("i", {});
     fill.style.width = `${r.pct}%`;
-    return el("li", { className: "cat-row" },
+    const active = state.kats.length === 1 && state.kats[0] === r.key;
+    return el("li", { className: "cat-row" + (active ? " is-active" : ""), tabIndex: 0, role: "button",
+      "aria-pressed": String(active), onclick: () => catPick(r.key) },
       el("span", { textContent: r.label.split(" (")[0] }),
       el("span", { className: "mor-bar", "aria-hidden": "true" }, fill),
       el("span", { className: "muted", textContent: `${r.filled}/${r.target} titik · ${r.photos} foto · ${r.pct}%` }));
   }));
 }
 
+// Klik kategori: hanya kategori itu yang tampil (Rekap, Export, Galeri). Klik lagi = semua kategori.
+function catPick(key) {
+  const only = state.kats.length === 1 && state.kats[0] === key;
+  state.kats = only ? CATEGORIES.map(([k]) => k) : [key];
+  katRefresh();
+  galOffCats.clear();
+  CATEGORIES.forEach(([k]) => { if (!state.kats.includes(k)) galOffCats.add(k); });
+  renderGaleriFilters();
+  renderGaleri();
+  renderCatProgress();
+}
+
+// Klik MOR di tabel atau pilih di daftar: sudah menyaring halaman. Kolom cari ikut dipakai Rekap.
 function renderMorProgress() {
   const box = $("mor-progress");
   if (!box) return;
@@ -726,6 +746,12 @@ function applyGal() {
   });
   $("gal-handle").setAttribute("aria-valuetext", `${gal.cols} kolom, ${gal.rows} baris`);
 }
+let galRaf = 0;
+// Saat digeser, ukuran diperbarui sekali per frame; sisanya dianimasikan lewat transisi tinggi.
+function scheduleGal() {
+  if (galRaf) return;
+  galRaf = requestAnimationFrame(() => { galRaf = 0; applyGal(); });
+}
 function saveGal() { try { localStorage.setItem("galSize", JSON.stringify(gal)); } catch {} }
 new ResizeObserver(applyGal).observe(galParent());
 // Mode atur ukuran: bingkai biru dan pegangan hanya tampil saat aktif.
@@ -779,15 +805,16 @@ function renderGaleri() {
   h.addEventListener("pointerdown", (e) => {
     d = { x: e.clientX, y: e.clientY, cols: gal.cols, rows: gal.rows, cw: galColW(gal.cols) + GAL.gap, rh: galRowH() };
     h.setPointerCapture(e.pointerId);
+    $("gal-frame").classList.add("is-drag");
     e.preventDefault();
   });
   h.addEventListener("pointermove", (e) => {
     if (!d) return;
     gal.cols = d.cols + Math.round((e.clientX - d.x) / d.cw);
     gal.rows = d.rows + Math.round((e.clientY - d.y) / d.rh);
-    applyGal();
+    scheduleGal();
   });
-  const end = () => { if (d) { d = null; saveGal(); } };
+  const end = () => { if (d) { d = null; $("gal-frame").classList.remove("is-drag"); applyGal(); saveGal(); } };
   h.addEventListener("pointerup", end);
   h.addEventListener("pointercancel", end);
   h.addEventListener("keydown", (e) => {
@@ -808,6 +835,7 @@ document.querySelectorAll(".gal-edge").forEach((h) => {
   h.addEventListener("pointerdown", (e) => {
     d = { x: e.clientX, y: e.clientY, cols: gal.cols, rows: gal.rows, cw: galColW(gal.cols) + GAL.gap, rh: galRowH() };
     h.setPointerCapture(e.pointerId);
+    $("gal-frame").classList.add("is-drag");
     e.preventDefault();
   });
   h.addEventListener("pointermove", (e) => {
@@ -817,9 +845,9 @@ document.querySelectorAll(".gal-edge").forEach((h) => {
     if (edge === "l") gal.cols = d.cols - Math.round(dx / d.cw);
     if (edge === "b") gal.rows = d.rows + Math.round(dy / d.rh);
     if (edge === "t") gal.rows = d.rows - Math.round(dy / d.rh);
-    applyGal();
+    scheduleGal();
   });
-  const end = () => { if (d) { d = null; saveGal(); } };
+  const end = () => { if (d) { d = null; $("gal-frame").classList.remove("is-drag"); applyGal(); saveGal(); } };
   h.addEventListener("pointerup", end);
   h.addEventListener("pointercancel", end);
   h.addEventListener("keydown", (e) => {
@@ -886,7 +914,8 @@ async function loadPoints() {
 }
 
 // ---------- Kontrol ----------
-$("search").addEventListener("input", (e) => { state.query = e.target.value; state.recapPage = 1; renderRecap(); });
+$("search").addEventListener("input", (e) => { state.query = e.target.value; $("mor-find").value = e.target.value; state.recapPage = 1; renderRecap(); });
+$("mor-find").addEventListener("input", (e) => { state.query = e.target.value; $("search").value = e.target.value; state.recapPage = 1; renderRecap(); });
 $("tsize").addEventListener("change", (e) => { state.recapSize = Number(e.target.value); state.recapPage = 1; renderRecap(); });
 // Filter kategori dipakai bersama Rekap dan Export. Semua kotak .kat-box dan .kat-status selalu disamakan.
 function katUi() {

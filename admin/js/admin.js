@@ -752,11 +752,14 @@
     if (window.ResizeObserver) new ResizeObserver(applyGA).observe(gaParent());
     $('gEdit').addEventListener('click', function () { setGEdit(!$('gFrame').classList.contains('is-editing')); });
     // Pegangan sudut: kolom dan baris. Pegangan tepi: kanan dan kiri = kolom, atas dan bawah = baris (keluar = bertambah).
+    // Gerak pegangan dikelompokkan per frame (rAF) supaya bingkai halus, tanpa lompatan.
+    var gaRaf = 0;
+    function scheduleGA() { if (!gaRaf) gaRaf = requestAnimationFrame(function () { gaRaf = 0; applyGA(); }); }
     function bindGaHandle(h, edge) {
       var d = null;
       h.addEventListener('pointerdown', function (e) {
         d = { x: e.clientX, y: e.clientY, cols: ga.cols, rows: ga.rows, cw: gaColW(ga.cols) + GA.gap, rh: gaRowH() };
-        h.setPointerCapture(e.pointerId); e.preventDefault();
+        h.setPointerCapture(e.pointerId); $('gFrame').classList.add('is-drag'); e.preventDefault();
       });
       h.addEventListener('pointermove', function (e) {
         if (!d) return;
@@ -766,9 +769,9 @@
         if (edge === 'l') ga.cols = d.cols - Math.round(dx / d.cw);
         if (edge === 'b') ga.rows = d.rows + Math.round(dy / d.rh);
         if (edge === 't') ga.rows = d.rows - Math.round(dy / d.rh);
-        applyGA();
+        scheduleGA();
       });
-      var end = function () { if (d) { d = null; saveGA(); } };
+      var end = function () { if (d) { d = null; $('gFrame').classList.remove('is-drag'); applyGA(); saveGA(); } };
       h.addEventListener('pointerup', end);
       h.addEventListener('pointercancel', end);
       h.addEventListener('keydown', function (e) {

@@ -224,7 +224,8 @@ td.ok { color: var(--ok); font-weight: 600; }
 .gal-tools { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin: 0 0 6px; }
 .gal-frame { position: relative; margin: 0 0 6px; padding: 4px; border: 2px solid transparent; border-radius: 8px; }
 .gal-frame.is-editing { border-color: #0b5cad; }
-.gal-scroll { overflow-y: auto; scrollbar-gutter: stable; }
+.gal-scroll { overflow-y: auto; scrollbar-gutter: stable; transition: height 0.18s ease; }
+.gal-frame.is-drag .gal-scroll { transition: none; }
 .gal-handle, .gal-edge { display: none; position: absolute; background: #0b5cad; border: 2px solid #fff; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.2); touch-action: none; }
 .gal-frame.is-editing .gal-handle, .gal-frame.is-editing .gal-edge { display: block; }
 .gal-handle { right: -9px; bottom: -9px; width: 18px; height: 18px; border-radius: 4px; cursor: nwse-resize; }
