@@ -201,3 +201,14 @@ test('galleryCards hanya memberi kategori dan MOR yang dicentang, urut titik', (
   assert.deepEqual(galleryCards(pts, all, new Set(['MOR II'])).map((x) => x.cap), ['Modular - B', 'Tenda Kemasan - B']);
   assert.deepEqual(galleryCards(pts, all, new Set()), []);
 });
+
+test("modular dan tenda otomatis selesai jika jumlah WS 0", async () => {
+  const { autoDone, isFilled, completeness, progressByCategory } = await import("../js/core.js");
+  const base = { areas: { modular: [], tenda: [] }, jumlahModular: 0, jumlahTenda: null };
+  assert.equal(autoDone(base, "modular"), true);
+  assert.equal(autoDone(base, "tenda"), false);
+  assert.equal(isFilled(base, "modular"), true);
+  assert.equal(completeness({ ...base, jumlahTenda: 0 }).filled, 2);
+  const cat = progressByCategory([base]).find((r) => r.key === "modular");
+  assert.equal(cat.filled, 1);
+});
