@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildKm306Pdf, summaryStats, pdfName } from "../js/km306-pdf.js";
-import { CATEGORIES } from "../js/core.js";
+import { CATEGORIES, mainPhoto } from "../js/core.js";
 
 // Pengganti jsPDF: mencatat halaman, teks, gambar dan tautan, tanpa membuat file.
 class FakePdf {
@@ -44,4 +44,10 @@ test("foto gagal atau format tidak didukung jadi teks, dan foto gagal diberi tau
 test("nama file PDF: Dokumentasi Satgas 2026-2027 dengan tanggal, tanpa garis miring", () => {
   assert.equal(pdfName(new Date(2026, 11, 9)), "Dokumentasi Satgas 2026-2027 - 9 Desember 2026");
   assert.ok(!pdfName().includes("/"));
+});
+
+test("foto yang belum diterima tetap dipakai kalau belum ada pilihan atau foto diterima", () => {
+  const p = pt({ areas: { tenda: [{ url: "https://ok.test/menunggu.png", diterima: false }] } });
+  assert.equal(mainPhoto(p, "tenda"), "https://ok.test/menunggu.png");
+  assert.equal(mainPhoto(pt(), "tenda"), null);
 });

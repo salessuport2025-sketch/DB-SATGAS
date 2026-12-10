@@ -41,12 +41,12 @@ function mainPhotos(raw, base) {
   return out;
 }
 
-// Foto utama satu kategori: pilihan admin, lalu foto diterima pertama, lalu null.
+// Foto utama satu kategori: pilihan admin, lalu foto diterima pertama, lalu foto pertama apa pun, lalu null.
 export function mainPhoto(p, key) {
   const chosen = p.terpilih?.[key];
   if (chosen) return chosen;
-  const accepted = (p.areas?.[key] || []).find((f) => f.diterima);
-  return accepted ? accepted.url : null;
+  const photos = p.areas?.[key] || [];
+  return (photos.find((f) => f.diterima) || photos[0])?.url || null;
 }
 
 function photoItem(v, base) {
