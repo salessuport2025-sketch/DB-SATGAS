@@ -669,6 +669,37 @@ function closeLb() {
   $("lb-img").removeAttribute("src");
 }
 
+// ---------- Galeri foto ----------
+// Satu kartu = foto utama satu kategori di satu titik. Slider 2..10 = kebalikan jumlah kolom (kanan = kartu lebih besar).
+let galItems = [];
+const defaultGalCols = () => (innerWidth >= 900 ? 6 : innerWidth >= 600 ? 4 : 3);
+function setGalCols(cols) {
+  $("gal-grid").style.setProperty("--cols", cols);
+  $("gal-val").textContent = `${cols} kolom`;
+}
+function renderGaleri() {
+  galItems = [];
+  for (const p of state.sorted) {
+    for (const [key, label] of CATEGORIES) {
+      const url = mainPhoto(p, key);
+      if (url) galItems.push({ url, cap: `${label.split(" (")[0]} - ${p.titik || "(tanpa nama)"}` });
+    }
+  }
+  $("gal-count").textContent = state.loaded ? `${galItems.length} foto utama. Klik foto untuk memperbesar.` : "Memuat galeri…";
+  $("gal-grid").replaceChildren(...galItems.map((g, i) => {
+    const btn = el("button", { type: "button", className: "gal-card", role: "listitem", "aria-label": `${g.cap}. Perbesar` },
+      photoImg(g.url, g.cap), el("span", { className: "gal-cap", textContent: g.cap }));
+    btn.addEventListener("click", () => openLbList(galItems.map((x) => x.url), i, galItems.map((x) => x.cap)));
+    return btn;
+  }));
+}
+$("gal-size").addEventListener("input", (e) => setGalCols(12 - Number(e.target.value)));
+{
+  const cols = defaultGalCols();
+  $("gal-size").value = 12 - cols;
+  setGalCols(cols);
+}
+
 // ---------- Data ----------
 async function loadPoints() {
   try {
@@ -690,6 +721,7 @@ async function loadPoints() {
     renderMorProgress();
     renderMap();
     renderRecap();
+    renderGaleri();
     renderFinderOptions();
 
     // Tautan satu SPBU: langsung buka kartu titik itu saja.

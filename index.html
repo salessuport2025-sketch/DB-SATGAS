@@ -141,6 +141,20 @@
       </span>
     </nav>
   </section>
+
+  <section class="card" aria-labelledby="gal-title">
+    <div class="card-head">
+      <div>
+        <h2 id="gal-title">Galeri Foto</h2>
+        <p id="gal-count" class="muted"></p>
+      </div>
+      <label class="gal-size">Ukuran kartu
+        <input id="gal-size" type="range" min="2" max="10" step="1" value="6" aria-label="Ukuran kartu galeri. Geser ke kanan untuk kartu lebih besar">
+        <span id="gal-val"></span>
+      </label>
+    </div>
+    <div id="gal-grid" class="gal-grid" role="list" aria-label="Galeri foto utama tiap kategori"></div>
+  </section>
 </main>
 
 <aside id="panel" class="panel" hidden aria-labelledby="panel-title">
