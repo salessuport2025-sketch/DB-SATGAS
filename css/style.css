@@ -244,8 +244,10 @@ td.empty { text-align: center; color: var(--ink-muted); padding: 24px 12px; curs
 .gal-card { position: relative; height: 120px; padding: 0; overflow: hidden; color: var(--ink); background: var(--surface-alt); border: 1px solid var(--line); border-radius: var(--radius-sm); cursor: zoom-in; }
 .gal-card img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .gal-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 6px; background: rgba(16, 24, 40, .7); color: #fff; font-size: 11px; font-weight: 600; line-height: 1.3; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gal-size { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-muted); }
-.gal-size input { width: min(220px, 60vw); accent-color: var(--blue); }
+.gal-val-wrap { font-size: 13px; color: var(--ink-muted); }
+.gal-frame { position: relative; margin: 0 0 6px; padding: 4px; border: 2px solid var(--blue); border-radius: var(--radius-sm); }
+.gal-handle { position: absolute; right: -9px; bottom: -9px; width: 18px; height: 18px; background: var(--blue); border: 2px solid #fff; border-radius: 4px; box-shadow: var(--shadow); cursor: nwse-resize; touch-action: none; }
+.gal-handle:focus-visible { outline: 2px solid var(--blue-ink); outline-offset: 2px; }
 .gal-filter { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
 .gal-fs { min-width: 0; margin: 0; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
 .gal-fs legend { padding: 0 4px; font-size: 12px; font-weight: 600; color: var(--ink-muted); }

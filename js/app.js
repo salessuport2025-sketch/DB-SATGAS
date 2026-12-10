@@ -675,9 +675,18 @@ let galItems = [];
 const galOffCats = new Set();
 const galOffMors = new Set();
 const defaultGalCols = () => (innerWidth >= 900 ? 6 : innerWidth >= 600 ? 4 : 3);
+// Ukuran kartu: jumlah kolom 2 (kartu besar) sampai 10 (kartu kecil). Diatur lewat pojok biru atau panah keyboard.
+const GAL_COLS = { min: 2, max: 10, gap: 8 };
 function setGalCols(cols) {
+  cols = Math.min(GAL_COLS.max, Math.max(GAL_COLS.min, Math.round(cols)));
   $("gal-grid").style.setProperty("--cols", cols);
   $("gal-val").textContent = `${cols} kolom`;
+  $("gal-handle").setAttribute("aria-valuenow", cols);
+  $("gal-handle").setAttribute("aria-valuetext", `${cols} kolom`);
+  return cols;
+}
+function galCols() {
+  return getComputedStyle($("gal-grid")).gridTemplateColumns.split(" ").length;
 }
 function renderGaleriFilters() {
   const mors = [...new Set(state.points.map((p) => p.mor || ""))]
@@ -700,18 +709,39 @@ function renderGaleri() {
     return btn;
   }));
 }
-$("gal-size").addEventListener("input", (e) => setGalCols(12 - Number(e.target.value)));
+// Pojok biru: seret ke kanan atau bawah untuk kartu lebih besar (kolom lebih sedikit). Panah kiri kanan juga bisa.
+{
+  const handle = $("gal-handle");
+  let drag = null;
+  handle.addEventListener("pointerdown", (e) => {
+    const grid = $("gal-grid");
+    const cols = galCols();
+    drag = { x: e.clientX, cardW: (grid.clientWidth - (cols - 1) * GAL_COLS.gap) / cols, width: grid.clientWidth };
+    handle.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  handle.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const w = Math.max(60, drag.cardW + (e.clientX - drag.x));
+    setGalCols((drag.width + GAL_COLS.gap) / (w + GAL_COLS.gap));
+  });
+  const stop = () => { drag = null; };
+  handle.addEventListener("pointerup", stop);
+  handle.addEventListener("pointercancel", stop);
+  handle.addEventListener("keydown", (e) => {
+    const step = { ArrowRight: -1, ArrowUp: -1, ArrowLeft: 1, ArrowDown: 1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    setGalCols(galCols() + step);
+  });
+}
 for (const [id, off] of [["gal-cats", galOffCats], ["gal-mors", galOffMors]]) {
   $(id).addEventListener("change", (e) => {
     if (e.target.checked) off.delete(e.target.value); else off.add(e.target.value);
     renderGaleri();
   });
 }
-{
-  const cols = defaultGalCols();
-  $("gal-size").value = 12 - cols;
-  setGalCols(cols);
-}
+setGalCols(defaultGalCols());
 
 // ---------- Data ----------
 async function loadPoints() {
