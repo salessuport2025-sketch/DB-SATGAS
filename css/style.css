@@ -252,11 +252,14 @@ td.empty { text-align: center; color: var(--ink-muted); padding: 24px 12px; curs
 .gal-edit-btn { min-height: 36px; padding: 6px 14px; border: 1px solid var(--blue); border-radius: 999px; background: var(--surface); color: var(--blue); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .gal-edit-btn[aria-pressed="true"] { background: var(--blue); color: #fff; }
 /* Bingkai hanya terlihat saat mode atur ukuran. Ruangnya tetap disediakan supaya layout tidak loncat. */
-.gal-frame { position: relative; margin: 0 0 6px; padding: 4px; border: 2px solid transparent; border-radius: var(--radius-sm); }
+.gal-frame { position: relative; width: var(--gal-w, 100%); max-width: 100%; margin: 0 auto 6px; padding: 4px; border: 2px solid transparent; border-radius: var(--radius-sm); }
 .gal-frame.is-editing { border-color: var(--blue); }
 .gal-scroll { overflow-y: auto; scrollbar-gutter: stable; }
 .gal-handle { display: none; position: absolute; right: -9px; bottom: -9px; width: 18px; height: 18px; background: var(--blue); border: 2px solid #fff; border-radius: 4px; box-shadow: var(--shadow); cursor: nwse-resize; touch-action: none; }
 .gal-frame.is-editing .gal-handle { display: block; }
+.gal-wide { display: none; position: absolute; right: -9px; top: 50%; transform: translateY(-50%); width: 12px; height: 40px; background: var(--blue); border: 2px solid #fff; border-radius: 6px; box-shadow: var(--shadow); cursor: ew-resize; touch-action: none; }
+.gal-frame.is-editing .gal-wide { display: block; }
+.gal-wide:focus-visible { outline: 2px solid var(--blue-ink); outline-offset: 2px; }
 .gal-handle:focus-visible { outline: 2px solid var(--blue-ink); outline-offset: 2px; }
 .gal-filter { display: flex; flex-wrap: nowrap; gap: 10px; margin-bottom: 12px; }
 .gal-dd { position: relative; flex: 0 1 220px; min-width: 0; }

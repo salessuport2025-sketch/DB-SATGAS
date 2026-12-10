@@ -89,6 +89,8 @@
       if (!itemLink(it)) return false;
       if (f.kategori && it.kategori !== f.kategori) return false;
       if (f.region && region[(it.modular || '') + '\u0001' + (it.titik || '')] !== f.region) return false;
+      if (f.offKat && f.offKat[it.kategori]) return false;
+      if (f.offMor && f.offMor[region[(it.modular || '') + '\u0001' + (it.titik || '')] || '']) return false;
       return !needle || ((it.modular || '') + ' ' + (it.titik || '')).toLowerCase().indexOf(needle) !== -1;
     }).sort(function (a, b) {
       return (a.modular || '').localeCompare(b.modular || '', 'id') || (a.titik || '').localeCompare(b.titik || '', 'id') || byUpload(a, b);
@@ -478,7 +480,7 @@
 
     // ---------- Galeri semua foto (Lihat semua foto) ----------
     var GAL_STEP = 60;
-    var gal = { region: '', kategori: '', q: '', limit: GAL_STEP };
+    var gal = { offKat: {}, offMor: {}, limit: GAL_STEP }; // kategori dan MOR yang TIDAK dicentang
     var gpopItem = null;
     var ctxItem = null;
 
@@ -497,18 +499,30 @@
       return img;
     }
 
+    // Filter Kategori dan MOR berbentuk dropdown checkbox, sama dengan galeri publik.
     function fillGalleryFilters() {
-      var reg = $('gRegion');
-      var kat = $('gKat');
-      reg.textContent = '';
-      reg.appendChild(el('option', { value: '', text: 'Semua region' }));
-      c.regionNames(state.locs).forEach(function (r) { reg.appendChild(el('option', { value: r, text: r })); });
-      gal.region = c.regionNames(state.locs).indexOf(gal.region) >= 0 ? gal.region : '';
-      reg.value = gal.region;
-      kat.textContent = '';
-      kat.appendChild(el('option', { value: '', text: 'Semua kategori' }));
-      c.CATEGORIES.forEach(function (cat) { kat.appendChild(el('option', { value: cat, text: shortLabel(cat) })); });
-      kat.value = gal.kategori;
+      var box = function (id, items, off) {
+        $(id).textContent = '';
+        items.forEach(function (it) {
+          var cb = el('input', { type: 'checkbox', value: it[0] });
+          cb.checked = !off[it[0]];
+          $(id).appendChild(el('label', {}, [cb, ' ' + it[1]]));
+        });
+      };
+      box('gKat', c.CATEGORIES.map(function (cat) { return [cat, shortLabel(cat)]; }), gal.offKat);
+      var mors = c.regionNames(state.locs).map(function (m) { return [m, m]; });
+      if (state.locs.some(function (l) { return !l.mor; })) mors.push(['', 'Tanpa MOR']);
+      box('gMor', mors, gal.offMor);
+      updateGalDd();
+    }
+    // Teks dropdown: "semua", "tidak ada", atau "3 dari 6".
+    function updateGalDd() {
+      var text = function (label, total, off) {
+        var on = total - Object.keys(off).filter(function (k) { return off[k]; }).length;
+        return label + ': ' + (on === total ? 'semua' : on === 0 ? 'tidak ada' : on + ' dari ' + total);
+      };
+      $('gKat-dd').querySelector('summary').textContent = text('Kategori', c.CATEGORIES.length, gal.offKat);
+      $('gMor-dd').querySelector('summary').textContent = text('MOR', $('gMor').children.length, gal.offMor);
     }
 
     function showGallery(on) {
@@ -533,13 +547,21 @@
       grid.textContent = '';
       if (!shown.length) grid.appendChild(el('p', { class: 'muted g-empty', text: 'Tidak ada foto yang cocok dengan filter.' }));
       shown.forEach(function (it) {
-        var b = el('button', { type: 'button', class: 'g-card' + (it.status === 'diterima' ? ' is-diterima' : ''), 'aria-label': captionOf(it) + ', buka pratinjau' }, [
-          thumbImg(it, captionOf(it)),
-          el('span', { class: 'g-cap', text: captionOf(it) })
+        var main = it.status === 'diterima';
+        var pick = el('button', { type: 'button', class: 'g-act', text: main ? 'Utama' : 'Jadikan utama' });
+        pick.disabled = main;
+        var del = el('button', { type: 'button', class: 'g-act danger', text: 'Hapus' });
+        pick.addEventListener('click', function (e) { e.stopPropagation(); setStatus(it, 'diterima'); });
+        del.addEventListener('click', function (e) { e.stopPropagation(); onDelete(it); });
+        var card = el('div', { class: 'g-card' + (main ? ' is-diterima' : ''), role: 'listitem' }, [
+          el('button', { type: 'button', class: 'g-open', 'aria-label': captionOf(it) + ', buka pratinjau' }, [
+            thumbImg(it, captionOf(it)),
+            el('span', { class: 'g-cap', text: captionOf(it) })
+          ]),
+          el('div', { class: 'g-acts' }, [pick, del])
         ]);
-        b.addEventListener('click', function () { openGpop(it); });
-        b.addEventListener('contextmenu', function (e) { e.preventDefault(); openCtx(e, it); });
-        grid.appendChild(b);
+        card.querySelector('.g-open').addEventListener('click', function () { openGpop(it); });
+        grid.appendChild(card);
       });
       $('gSummary').textContent = all.length + ' foto' + (all.length > shown.length ? ', menampilkan ' + shown.length : '');
       $('gMore').hidden = all.length <= shown.length;
@@ -692,9 +714,16 @@
 
     $('viewGallery').addEventListener('click', function () { gal.limit = GAL_STEP; showGallery(true); });
     $('gBack').addEventListener('click', function () { showGallery(false); });
-    $('gRegion').addEventListener('change', function (e) { gal.region = e.target.value; gal.limit = GAL_STEP; renderGallery(); });
-    $('gKat').addEventListener('change', function (e) { gal.kategori = e.target.value; gal.limit = GAL_STEP; renderGallery(); });
-    $('gSearch').addEventListener('input', function (e) { gal.q = e.target.value; gal.limit = GAL_STEP; renderGallery(); });
+    ['gKat', 'gMor'].forEach(function (id) {
+      $(id).addEventListener('change', function (e) {
+        var off = id === 'gKat' ? gal.offKat : gal.offMor;
+        if (e.target.checked) delete off[e.target.value]; else off[e.target.value] = true;
+        gal.limit = GAL_STEP; updateGalDd(); renderGallery();
+      });
+    });
+    document.addEventListener('click', function (e) {
+      document.querySelectorAll('#gallery .gal-dd[open]').forEach(function (d) { if (!d.contains(e.target)) d.removeAttribute('open'); });
+    });
     $('gMore').addEventListener('click', function () { gal.limit += GAL_STEP; renderGallery(); });
     $('gpClose').addEventListener('click', closeGpop);
     $('gpAccept').addEventListener('click', function () { if (gpopItem) setStatus(gpopItem, 'diterima'); });

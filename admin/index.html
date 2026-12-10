@@ -87,9 +87,10 @@
     </div>
     <h1 id="gTitle">Semua foto</h1>
     <div class="g-filters">
-      <select id="gRegion" aria-label="Filter region"></select>
-      <select id="gKat" aria-label="Filter kategori"></select>
-      <input id="gSearch" type="search" placeholder="Cari titik, misal KM 10 A" aria-label="Cari titik">
+      <div class="gal-filter">
+        <details class="gal-dd" id="gKat-dd"><summary>Kategori: semua</summary><div id="gKat" class="gal-dd-panel"></div></details>
+        <details class="gal-dd" id="gMor-dd"><summary>MOR: semua</summary><div id="gMor" class="gal-dd-panel"></div></details>
+      </div>
       <span id="gSummary" class="muted"></span>
     </div>
     <p id="gMsg" class="error" role="alert"></p>

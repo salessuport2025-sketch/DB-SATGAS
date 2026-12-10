@@ -210,12 +210,13 @@ test('readLocations_ membaca dari baris 7, hanya status Confirm ROS, dan membawa
     row({ 5: 'Takeout ROS', 8: 'Modular A', 9: 'https://maps.app.goo.gl/b', 10: 'KM 2' }), // dibuang: bukan Confirm ROS
     row({ 5: 'Confirm ROS', 8: 'Modular B', 10: 'KM 3', 11: 0 }),                         // baris 9
     row({ 5: 'Confirm ROS', 8: 'Modular B' }),                                             // dibuang: tanpa titik
+    row({ 2: '4. SerambiMyPertamina', 3: 'SMP', 5: 'Confirm ROS', 8: 'Modular B', 10: 'KM 4' }), // dibuang: takeout SMP
   ];
   const calls = [];
   ctx.SpreadsheetApp = {
     openById: () => ({
       getSheetByName: () => ({
-        getLastRow: () => 10,
+        getLastRow: () => 11,
         getRange: (r, c, nr, nc) => { calls.push([r, c, nr, nc]); return { getValues: () => data.slice(0, nr) }; },
       }),
     }),
@@ -225,7 +226,7 @@ test('readLocations_ membaca dari baris 7, hanya status Confirm ROS, dan membawa
     { modular: 'Modular A', maps: 'https://maps.app.goo.gl/a', titik: 'KM 1', mor: 'MOR I', kategori: '2. Modular+T.Kemasan', jumlah_modular: 1, jumlah_tenda: 0 },
     { modular: 'Modular B', maps: '', titik: 'KM 3', mor: '', kategori: '', jumlah_modular: 0, jumlah_tenda: null },
   ]);
-  assert.deepEqual(calls, [[7, 1, 4, 19]], 'mulai baris 7, kolom A sampai S');
+  assert.deepEqual(calls, [[7, 1, 5, 19]], 'mulai baris 7, kolom A sampai S');
 });
 
 test('publicPoints_ menandai foto Diterima dan Menunggu, dan snapshot hanya dari foto Diterima', () => {
