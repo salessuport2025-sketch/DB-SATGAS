@@ -210,3 +210,27 @@ td.ok { color: var(--ok); font-weight: 600; }
 .cat-panel label { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; font-size: 15px; cursor: pointer; }
 .cat-all { font-weight: 600; border-bottom: 1px solid var(--line); }
 .cat-title { font-size: 16px; margin: 0 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--accent); }
+
+/* Galeri semua foto, menu klik kanan, dan popup foto */
+.gallery { max-width: 1100px; margin: 0 auto; padding: 12px 16px 48px; }
+.gallery h1 { font-size: 20px; margin: 8px 0 10px; }
+.g-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.g-filters input[type="search"] { min-width: min(260px, 100%); }
+.g-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.g-card { position: relative; padding: 0; aspect-ratio: 4 / 3; overflow: hidden; background: var(--head); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.g-card img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.g-card.is-diterima { box-shadow: inset 0 0 0 3px var(--ok); }
+.g-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 8px; background: rgba(0, 0, 0, .6); color: #fff; font-size: 12px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g-empty { grid-column: 1 / -1; padding: 24px 0; text-align: center; }
+.g-foot { text-align: center; margin-top: 12px; }
+.ctx { position: fixed; z-index: 50; display: grid; min-width: 170px; padding: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, .2); }
+.ctx button { text-align: left; padding: 8px 10px; background: transparent; color: var(--ink); border: 0; border-radius: 6px; }
+.ctx button:hover, .ctx button:focus-visible { background: var(--head); }
+.ctx button:disabled { opacity: .5; cursor: default; }
+.danger, .ctx .danger { color: #c62828; }
+.gpop { width: min(900px, 96vw); }
+.gpop img { display: block; width: 100%; max-height: 70vh; object-fit: contain; background: #000; border-radius: 6px; }
+.gpop-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
+.gpop-head h2 { font-size: 17px; }
+.gpop-act { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+.gpop-act button.danger { background: #fff; color: #c62828; border-color: #c62828; }

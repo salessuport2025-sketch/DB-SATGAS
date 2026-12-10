@@ -23,6 +23,7 @@
         baris
       </label>
       <span id="summary" class="muted"></span>
+      <button id="viewGallery" type="button" class="ghost">Lihat semua foto</button>
     </div>
 
     <div class="table-wrap">
@@ -74,6 +75,42 @@
       <button id="detailSave" type="button">Simpan</button>
     </div>
   </section>
+
+  <section id="gallery" class="gallery" hidden aria-labelledby="gTitle">
+    <div class="detail-top">
+      <button id="gBack" type="button" class="back" aria-label="Kembali ke daftar SPBU">&larr; <span>Daftar SPBU</span></button>
+    </div>
+    <h1 id="gTitle">Semua foto</h1>
+    <div class="g-filters">
+      <select id="gRegion" aria-label="Filter region"></select>
+      <select id="gKat" aria-label="Filter kategori"></select>
+      <input id="gSearch" type="search" placeholder="Cari titik, misal KM 10 A" aria-label="Cari titik">
+      <span id="gSummary" class="muted"></span>
+    </div>
+    <p id="gMsg" class="error" role="alert"></p>
+    <div id="gGrid" class="g-grid"></div>
+    <div class="g-foot"><button id="gMore" type="button" class="ghost">Tampilkan lebih banyak</button></div>
+  </section>
+
+  <div id="ctx" class="ctx" role="menu" hidden>
+    <button id="ctxView" type="button" role="menuitem">Lihat foto</button>
+    <button id="ctxAccept" type="button" role="menuitem">Diterima</button>
+    <button id="ctxDel" type="button" role="menuitem" class="danger">Hapus foto</button>
+  </div>
+
+  <dialog id="gpop" class="gpop" aria-labelledby="gpCap">
+    <div class="gpop-head">
+      <h2 id="gpCap"></h2>
+      <button id="gpClose" type="button" class="ghost">Tutup</button>
+    </div>
+    <img id="gpImg" alt="">
+    <p id="gpMeta" class="muted"></p>
+    <p id="gpMsg" class="error" role="alert"></p>
+    <div class="gpop-act">
+      <button id="gpAccept" type="button">Diterima</button>
+      <button id="gpDel" type="button" class="danger">Hapus</button>
+    </div>
+  </dialog>
 
   <dialog id="lightbox" aria-label="Pratinjau foto">
     <button id="lbClose" type="button" class="ghost lb-close" aria-label="Tutup pratinjau">Tutup</button>

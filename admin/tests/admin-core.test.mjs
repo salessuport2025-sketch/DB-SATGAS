@@ -101,3 +101,23 @@ test('allRows menambahkan SPBU tanpa submisi dengan angka nol', () => {
   assert.equal(z.ada['Modular'], 0);
   assert.equal(rows.find((r) => r.titik === '1').submisi, 2, 'titik yang sudah ada tidak digandakan');
 });
+
+test('galleryItems memfilter region, kategori, dan titik; foto pertama upload urut duluan', () => {
+  const locs = [
+    { modular: 'Modular A', titik: 'KM 10 A', mor: 'MOR I' },
+    { modular: 'Modular B', titik: '2', mor: 'MOR II' },
+  ];
+  const f = (id, modular, titik, kategori, created, link = 'L' + id) => ({ id, modular, titik, kategori, created_at: created, link, foto_url: link, status: '' });
+  const items = [
+    f('2', 'Modular A', 'KM 10 A', 'Modular', '2026-11-02'),
+    f('1', 'Modular A', 'KM 10 A', 'Modular', '2026-11-01'),
+    f('3', 'Modular A', 'KM 10 A', 'Tenda Kemasan', '2026-11-03'),
+    f('4', 'Modular B', '2', 'Modular', '2026-11-04'),
+    f('5', 'Modular B', '2', 'Modular', '2026-11-05', ''),
+  ];
+  assert.deepEqual(core.galleryItems(items, locs, { q: 'km 10 a' }).map((x) => x.id), ['1', '2', '3']);
+  assert.deepEqual(core.galleryItems(items, locs, { region: 'MOR II' }).map((x) => x.id), ['4']);
+  assert.deepEqual(core.galleryItems(items, locs, { kategori: 'Modular' }).map((x) => x.id), ['1', '2', '4']);
+  assert.equal(core.galleryItems(items, locs, {}).length, 4, 'foto tanpa link dibuang');
+  assert.deepEqual(core.regionNames(locs), ['MOR I', 'MOR II']);
+});

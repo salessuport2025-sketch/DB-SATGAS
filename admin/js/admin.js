@@ -80,6 +80,25 @@
     });
   }
 
+  // Galeri semua foto: filter Region (MOR dari /api/locations), kategori, dan kata di Lokasi Modular atau Titik. Urut lokasi lalu upload.
+  function galleryItems(items, locs, f) {
+    var region = {};
+    (locs || []).forEach(function (l) { region[(l.modular || '') + '\u0001' + (l.titik || '')] = l.mor || ''; });
+    var needle = String(f.q || '').trim().toLowerCase();
+    return items.filter(function (it) {
+      if (!itemLink(it)) return false;
+      if (f.kategori && it.kategori !== f.kategori) return false;
+      if (f.region && region[(it.modular || '') + '\u0001' + (it.titik || '')] !== f.region) return false;
+      return !needle || ((it.modular || '') + ' ' + (it.titik || '')).toLowerCase().indexOf(needle) !== -1;
+    }).sort(function (a, b) {
+      return (a.modular || '').localeCompare(b.modular || '', 'id') || (a.titik || '').localeCompare(b.titik || '', 'id') || byUpload(a, b);
+    });
+  }
+
+  function regionNames(locs) {
+    return Array.from(new Set((locs || []).map(function (l) { return l.mor || ''; }).filter(Boolean))).sort(function (a, b) { return a.localeCompare(b, 'id'); });
+  }
+
   function paginate(rows, page, size) {
     var pages = Math.max(1, Math.ceil(rows.length / size));
     var p = Math.min(Math.max(1, page), pages);
@@ -208,6 +227,8 @@
     groupRows: groupRows,
     allRows: allRows,
     filterRows: filterRows,
+    galleryItems: galleryItems,
+    regionNames: regionNames,
     paginate: paginate,
     fmtDate: fmtDate,
     safeImgUrl: safeImgUrl,
@@ -249,14 +270,15 @@
     }
 
     // Hapus satu foto. Dialog konfirmasi dulu; file Drive hanya dipindah ke sampah (bisa dipulihkan).
-    function onDelete(row, it) {
+    function onDelete(it) {
       var ok = root.confirm('Hapus foto ' + it.kategori + ' dari SPBU ' + it.titik + '?\n\nFile di Drive dipindah ke sampah.');
       if (!ok) return;
       setGalleryMsg('');
       client.remove({ id: it.id, kategori: it.kategori, link: itemLink(it) }).then(function () {
         state.items = state.items.filter(function (x) { return x !== it; });
-        var m = pickMap(row);
-        if (m[it.kategori] === itemLink(it)) m[it.kategori] = '';
+        var row = findRow(keyOfItem(it));
+        if (row && pickMap(row)[it.kategori] === itemLink(it)) pickMap(row)[it.kategori] = '';
+        if (gpopItem === it) closeGpop();
         refresh();
       }).catch(function (err) {
         setGalleryMsg('Gagal menghapus foto: ' + err.message);
@@ -347,7 +369,8 @@
       $('lightbox').showModal();
     }
 
-    function setGalleryMsg(text) { $('galleryMsg').textContent = text || ''; }
+    // Pesan galat tampil di detail, di galeri, dan di popup galeri (yang sedang terbuka).
+    function setGalleryMsg(text) { ['galleryMsg', 'gMsg', 'gpMsg'].forEach(function (id) { $(id).textContent = text || ''; }); }
 
     function card(it) {
       var src = c.safeImgUrl(it.foto_url);
@@ -363,18 +386,6 @@
             }
           } })
         : el('div', { class: 'noimg', text: 'Foto tidak tersedia' });
-      var mk = function (status, label) {
-        var on = it.status === status;
-        var b = el('button', {
-          type: 'button',
-          class: 'btn-' + status + (on ? ' is-on' : ''),
-          'aria-pressed': String(on),
-          text: label,
-          on: { click: function () { setStatus(it, status); } }
-        });
-        if (state.busy[it.id]) b.disabled = true;
-        return b;
-      };
       var diterima = it.status === 'diterima';
       var ditolak = it.status === 'ditolak';
       var badge = diterima ? 'Diterima' : ditolak ? 'Ditolak' : 'Menunggu';
@@ -388,7 +399,7 @@
       if (ditolak) pickBtn.disabled = true;
       var delBtn = el('button', {
         type: 'button', class: 'btn-del', text: 'Hapus foto',
-        on: { click: function () { onDelete(row, it); } }
+        on: { click: function () { onDelete(it); } }
       });
       return el('article', { class: 'photo-row' + (diterima ? ' is-diterima' : ditolak ? ' is-ditolak' : '') }, [
         el('figure', { class: 'photo-media' }, [
@@ -399,7 +410,7 @@
             /^\d{4}-\d{2}-\d{2}$/.test(it.tanggal || '') ? el('div', { class: 'muted', text: 'Tanggal foto: ' + it.tanggal.split('-').reverse().join('/') }) : ''
           ])
         ]),
-        el('div', { class: 'photo-pick' }, [mk('diterima', '✓ Diterima'), mk('ditolak', '✕ Tolak'), pickBtn, delBtn])
+        el('div', { class: 'photo-pick' }, [pickBtn, delBtn])
       ]);
     }
 
@@ -452,6 +463,115 @@
     function refresh() {
       renderTable();
       if (!$('detail').hidden) renderDetail();
+      renderGallery();
+      if ($('gpop').open) renderGpop();
+    }
+
+    // ---------- Galeri semua foto (Lihat semua foto) ----------
+    var GAL_STEP = 60;
+    var gal = { region: '', kategori: '', q: '', limit: GAL_STEP };
+    var gpopItem = null;
+    var ctxItem = null;
+
+    function keyOfItem(it) { return (it.modular || '') + '\u0001' + (it.titik || ''); }
+    function shortLabel(cat) { return cat.split(' (')[0]; }
+    function captionOf(it) { return shortLabel(it.kategori) + ' - ' + it.titik; }
+
+    // Gambar dengan cadangan Drive (sama dengan kartu SPBU).
+    function thumbImg(it, alt) {
+      var img = el('img', { src: c.safeImgUrl(it.foto_url), alt: alt, loading: 'lazy' });
+      img.addEventListener('error', function () {
+        var alts = c.driveFallbacks(this.src);
+        var i = Number(this.getAttribute('data-fb') || 0);
+        if (i < alts.length) { this.setAttribute('data-fb', String(i + 1)); this.src = alts[i]; }
+      });
+      return img;
+    }
+
+    function fillGalleryFilters() {
+      var reg = $('gRegion');
+      var kat = $('gKat');
+      reg.textContent = '';
+      reg.appendChild(el('option', { value: '', text: 'Semua region' }));
+      c.regionNames(state.locs).forEach(function (r) { reg.appendChild(el('option', { value: r, text: r })); });
+      gal.region = c.regionNames(state.locs).indexOf(gal.region) >= 0 ? gal.region : '';
+      reg.value = gal.region;
+      kat.textContent = '';
+      kat.appendChild(el('option', { value: '', text: 'Semua kategori' }));
+      c.CATEGORIES.forEach(function (cat) { kat.appendChild(el('option', { value: cat, text: shortLabel(cat) })); });
+      kat.value = gal.kategori;
+    }
+
+    function showGallery(on) {
+      $('gallery').hidden = !on;
+      $('app').hidden = on;
+      $('detail').hidden = true;
+      setGalleryMsg('');
+      if (on) {
+        fillGalleryFilters();
+        window.scrollTo(0, 0);
+      } else {
+        renderTable();
+      }
+      renderGallery();
+    }
+
+    function renderGallery() {
+      if ($('gallery').hidden) return;
+      var all = c.galleryItems(state.items, state.locs, gal);
+      var shown = all.slice(0, gal.limit);
+      var grid = $('gGrid');
+      grid.textContent = '';
+      if (!shown.length) grid.appendChild(el('p', { class: 'muted g-empty', text: 'Tidak ada foto yang cocok dengan filter.' }));
+      shown.forEach(function (it) {
+        var b = el('button', { type: 'button', class: 'g-card' + (it.status === 'diterima' ? ' is-diterima' : ''), 'aria-label': captionOf(it) + ', buka pratinjau' }, [
+          thumbImg(it, captionOf(it)),
+          el('span', { class: 'g-cap', text: captionOf(it) })
+        ]);
+        b.addEventListener('click', function () { openGpop(it); });
+        b.addEventListener('contextmenu', function (e) { e.preventDefault(); openCtx(e, it); });
+        grid.appendChild(b);
+      });
+      $('gSummary').textContent = all.length + ' foto' + (all.length > shown.length ? ', menampilkan ' + shown.length : '');
+      $('gMore').hidden = all.length <= shown.length;
+    }
+
+    function openGpop(it) {
+      gpopItem = it;
+      renderGpop();
+      $('gpop').showModal();
+      $('gpClose').focus();
+    }
+
+    function renderGpop() {
+      var it = gpopItem;
+      if (!it) return;
+      $('gpCap').textContent = captionOf(it);
+      $('gpImg').src = c.safeImgUrl(it.foto_url);
+      var badge = it.status === 'diterima' ? 'Diterima' : it.status === 'ditolak' ? 'Ditolak' : 'Menunggu';
+      $('gpMeta').textContent = (it.uploader || '-') + ' · ' + c.fmtDate(it.created_at) + ' · ' + badge;
+      $('gpAccept').disabled = it.status === 'diterima' || !!state.busy[it.id];
+      $('gpDel').disabled = !!state.busy[it.id];
+    }
+
+    function closeGpop() {
+      gpopItem = null;
+      if ($('gpop').open) $('gpop').close();
+    }
+
+    function openCtx(e, it) {
+      ctxItem = it;
+      var m = $('ctx');
+      m.style.left = Math.min(e.clientX, window.innerWidth - 180) + 'px';
+      m.style.top = Math.min(e.clientY, window.innerHeight - 140) + 'px';
+      m.hidden = false;
+      $('ctxAccept').disabled = it.status === 'diterima';
+      $('ctxView').focus();
+    }
+
+    function closeCtx() {
+      ctxItem = null;
+      $('ctx').hidden = true;
     }
 
     // Detail SPBU tampil sebagai halaman penuh (bukan popup), menggantikan daftar.
@@ -550,6 +670,29 @@
       if (row) renderPhotos(row);
     });
     $('lbClose').addEventListener('click', function () { $('lightbox').close(); });
+
+    $('viewGallery').addEventListener('click', function () { gal.limit = GAL_STEP; showGallery(true); });
+    $('gBack').addEventListener('click', function () { showGallery(false); });
+    $('gRegion').addEventListener('change', function (e) { gal.region = e.target.value; gal.limit = GAL_STEP; renderGallery(); });
+    $('gKat').addEventListener('change', function (e) { gal.kategori = e.target.value; gal.limit = GAL_STEP; renderGallery(); });
+    $('gSearch').addEventListener('input', function (e) { gal.q = e.target.value; gal.limit = GAL_STEP; renderGallery(); });
+    $('gMore').addEventListener('click', function () { gal.limit += GAL_STEP; renderGallery(); });
+    $('gpClose').addEventListener('click', closeGpop);
+    $('gpAccept').addEventListener('click', function () { if (gpopItem) setStatus(gpopItem, 'diterima'); });
+    $('gpDel').addEventListener('click', function () { if (gpopItem) onDelete(gpopItem); });
+    $('gpop').addEventListener('close', function () { gpopItem = null; });
+    $('gpImg').addEventListener('error', function () {
+      var alts = c.driveFallbacks(this.src);
+      var i = Number(this.getAttribute('data-fb') || 0);
+      if (i < alts.length) { this.setAttribute('data-fb', String(i + 1)); this.src = alts[i]; }
+    });
+
+    $('ctxView').addEventListener('click', function () { var it = ctxItem; closeCtx(); if (it) openGpop(it); });
+    $('ctxAccept').addEventListener('click', function () { var it = ctxItem; closeCtx(); if (it) setStatus(it, 'diterima'); });
+    $('ctxDel').addEventListener('click', function () { var it = ctxItem; closeCtx(); if (it) onDelete(it); });
+    document.addEventListener('click', function (e) { if (!e.target.closest('#ctx')) closeCtx(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeCtx(); });
+    window.addEventListener('scroll', closeCtx, { passive: true });
 
     load().catch(function (err) {
       if (err.status === 401) location.replace('/login');
