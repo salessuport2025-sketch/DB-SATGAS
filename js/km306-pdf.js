@@ -81,11 +81,16 @@ function summary(doc, points) {
 }
 
 // Foto hanya bisa dipasang kalau format JPEG atau PNG (format yang dikenal jsPDF). Selain itu dianggap gagal.
+// Satu foto yang rusak tidak boleh menggagalkan seluruh PDF: kalau gagal dipasang, kotak diberi tautan saja.
 function addPhoto(doc, img, box) {
-  if (!/^data:image\/(jpe?g|png);/.test(img.data)) return false;
-  const b = fitBox(img.w, img.h, box);
-  doc.addImage(img.data, b.x, b.y, b.w, b.h);
-  return true;
+  if (!/^data:image\/(jpe?g|png);/.test(img.data) || !img.w || !img.h) return false;
+  try {
+    const b = fitBox(img.w, img.h, box);
+    doc.addImage(img.data, b.x, b.y, b.w, b.h);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function spbuPage(doc, p, loader) {

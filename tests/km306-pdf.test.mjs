@@ -51,3 +51,12 @@ test("foto yang belum diterima tetap dipakai kalau belum ada pilihan atau foto d
   assert.equal(mainPhoto(p, "tenda"), "https://ok.test/menunggu.png");
   assert.equal(mainPhoto(pt(), "tenda"), null);
 });
+
+test("foto yang gagal dipasang ke PDF jadi tautan, PDF tetap jadi", async () => {
+  class BrokenPdf extends FakePdf { addImage(data) { if (data.includes("BROKEN")) throw new Error("bad png"); super.addImage(data); } }
+  const bad = async () => ({ data: "data:image/png;base64,BROKEN", w: 400, h: 200 });
+  const p = pt({ terpilih: { modular: "https://ok.test/rusak.png" } });
+  const doc = await buildKm306Pdf([p], { jsPDF: BrokenPdf, loader: bad });
+  assert.equal(doc.pages, 3);
+  assert.ok(doc.texts.includes("Foto gagal dimuat (buka link)"));
+});
