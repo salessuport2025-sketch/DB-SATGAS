@@ -1,7 +1,5 @@
 import { callScript, handle, HttpError, json, needText, readBody } from '../../shared/forward.js';
 
-// Maks foto per kategori. Sama dengan MAX_PHOTOS di form/js/photos.js dan MAX_PHOTOS_PER_KATEGORI di Apps Script.
-const MAX_PHOTOS = 5;
 // Batas karakter base64 per foto (sekitar 9 MB JPEG). Apps Script mengecek ulang kategori.
 const MAX_PHOTO_CHARS = 12 * 1024 * 1024;
 // Batas total karakter satu kiriman (semua kategori), supaya satu request tidak terlalu besar.
@@ -12,13 +10,11 @@ export const onRequestPost = ({ request, env }) => handle(async () => {
   if (!b.photos || typeof b.photos !== 'object' || Array.isArray(b.photos)) {
     throw new HttpError(400, 'photos wajib berupa objek');
   }
-  // Tiap kategori: satu foto (teks base64) atau daftar 1 sampai MAX_PHOTOS foto.
+  // Tiap kategori: satu foto (teks base64) atau daftar foto (minimal 1). Jumlahnya tidak dibatasi, sama dengan klien.
   let total = 0;
   for (const [kategori, isi] of Object.entries(b.photos)) {
     const list = Array.isArray(isi) ? isi : [isi];
-    if (Array.isArray(isi) && (isi.length < 1 || isi.length > MAX_PHOTOS)) {
-      throw new HttpError(400, `foto ${kategori} harus 1 sampai ${MAX_PHOTOS} berkas`);
-    }
+    if (Array.isArray(isi) && isi.length < 1) throw new HttpError(400, `foto ${kategori} harus minimal 1 berkas`);
     for (const foto of list) {
       if (typeof foto !== 'string') throw new HttpError(400, `foto ${kategori} harus teks base64`);
       if (foto.length > MAX_PHOTO_CHARS) throw new HttpError(413, `foto ${kategori} terlalu besar`);
