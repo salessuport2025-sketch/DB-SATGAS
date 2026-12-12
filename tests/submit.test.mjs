@@ -35,24 +35,24 @@ test('POST /api/submit meneruskan beberapa foto per kategori (array) dan satu fo
   });
 });
 
-test('POST /api/submit menerima tepat 5 foto dalam satu kategori', async () => {
+test('POST /api/submit menerima 17 foto (11 + 6 di dua kategori) dalam satu kiriman, sama seperti klien', async () => {
   await withFetch(async (calls) => {
-    const five = ['A1', 'A2', 'A3', 'A4', 'A5'];
-    const res = await onRequestPost({ request: req({ ...base, photos: { modular: five } }), env });
+    const branding = Array.from({ length: 11 }, (_, i) => `B${i}`);
+    const equipment = Array.from({ length: 6 }, (_, i) => `E${i}`);
+    const res = await onRequestPost({ request: req({ ...base, photos: { branding, equipment } }), env });
     assert.equal(res.status, 200);
-    assert.deepEqual(calls[0].photos.modular, five);
+    assert.deepEqual(calls[0].photos, { branding, equipment });
   });
 });
 
-test('POST /api/submit menolak lebih dari 5 foto, daftar kosong, dan isi selain teks tanpa memanggil Apps Script', async () => {
+test('POST /api/submit menolak daftar kosong, dan isi selain teks tanpa memanggil Apps Script', async () => {
   await withFetch(async (calls) => {
     const bad = [
-      await onRequestPost({ request: req({ ...base, photos: { modular: ['1', '2', '3', '4', '5', '6'] } }), env }),
       await onRequestPost({ request: req({ ...base, photos: { modular: [] } }), env }),
       await onRequestPost({ request: req({ ...base, photos: { modular: ['1', 2] } }), env }),
       await onRequestPost({ request: req({ ...base, photos: { modular: 12 } }), env }),
     ];
-    assert.deepEqual(bad.map((r) => r.status), [400, 400, 400, 400]);
+    assert.deepEqual(bad.map((r) => r.status), [400, 400, 400]);
     assert.equal(calls.length, 0);
   });
 });
